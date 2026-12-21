@@ -1,0 +1,13 @@
+<div class="repartition-print">
+    <div class="no-print" style="text-align: right;">
+        <button onclick="imprimerRepartition(this)" class="btn btn-dark btn-small"
+                aria-label="Imprimer l’évolution du solde">Imprimer</button>
+    </div>
+    <h2>Évolution du solde</h2>
+    <div style="display: flex; justify-content: center; margin: 10px 0 15px;">
+        {{ svg_bilan }}
+    </div>
+    <p class="note" style="text-align: center;">
+        Vert : produits · Rouge : charges · Gris : soldes · Orange : écart à justifier
+    </p>
+</div>

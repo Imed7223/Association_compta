@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block title %}Ajouter une aide financière{% endblock %}
+
+{% block content %}
+<h1>{% if aidefinanciere %}Modifier{% else %}Ajouter{% endif %} une aide financière en espèces</h1>
+<div class="form-card">
+    <p>Les aides directes sont comptabilisées en 657. Les dons versés à un organisme sont comptabilisés en 6238. Pour un paiement par banque, classez l’opération importée au lieu de la saisir ici afin d’éviter un doublon.</p>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-green">Enregistrer l’aide</button>
+        <a href="{% url 'aides_financieres' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

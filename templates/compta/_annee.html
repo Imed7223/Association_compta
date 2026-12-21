@@ -1,0 +1,15 @@
+<form method="get" class="no-print" style="margin-bottom: 15px; display: flex; gap: 20px; flex-wrap: wrap;">
+    {% if comptes|length > 1 %}
+    <label>Compte :
+        <select name="compte" onchange="this.form.submit()">
+            {% for c in comptes %}<option value="{{ c }}" {% if c == compte %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+    </label>
+    {% endif %}
+    <label>Année :
+        <select name="annee" onchange="this.form.submit()">
+            {% for a in annees %}<option value="{{ a }}" {% if a == annee %}selected{% endif %}>{{ a }}</option>
+            {% empty %}<option>{{ annee }}</option>{% endfor %}
+        </select>
+    </label>
+</form>

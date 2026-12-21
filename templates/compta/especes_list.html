@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if active_tab == 'achats' %}Achats en espèces{% else %}Espèces encaissées{% endif %}{% endblock %}
+
+{% block content %}
+<style>
+    .especes-tabs { display: flex; gap: 8px; border-bottom: 2px solid #dfe6ea; margin-bottom: 18px; }
+    .especes-tabs a { padding: 10px 14px; color: #526575; text-decoration: none; font-weight: 600; }
+    .especes-tabs a.active { color: #245b78; border-bottom: 3px solid #245b78; }
+</style>
+<h1>Espèces</h1>
+<nav class="especes-tabs" role="tablist" aria-label="Gestion des espèces">
+    <a role="tab" aria-selected="{% if active_tab == 'encaissements' %}true{% else %}false{% endif %}"
+       class="{% if active_tab == 'encaissements' %}active{% endif %}"
+       href="{% url 'especes' %}">Espèces encaissées</a>
+    <a role="tab" aria-selected="{% if active_tab == 'achats' %}true{% else %}false{% endif %}"
+       class="{% if active_tab == 'achats' %}active{% endif %}"
+       href="{% url 'achats_especes' %}">Achats en espèces</a>
+</nav>
+
+{% if active_tab == 'achats' %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h2>Achats en espèces</h2>
+    <a href="{% url 'ajouter_achat_espece' %}" class="btn btn-green">+ Ajouter un achat</a>
+</div>
+<p>Les achats enregistrés manuellement sont comptés comme charges et diminuent le solde en espèces. Les factures déjà payées en espèces sont affichées automatiquement plus bas, sans créer une deuxième dépense.</p>
+
+<div class="card">
+    <table>
+        <thead><tr><th>Date</th><th>Compte</th><th>Fournisseur</th><th>Nature de l'achat</th><th>Montant</th><th>Note</th><th>Justificatif</th><th>État</th><th>Actions</th></tr></thead>
+        <tbody>
+            {% for achat in object_list %}
+            <tr>
+                <td>{{ achat.date|date:"d/m/Y" }}</td>
+                <td>{{ achat.compte }}</td>
+                <td>{{ achat.fournisseur }}</td>
+                <td>{{ achat.intitule }}</td>
+                <td class="red">{{ achat.montant|floatformat:2 }} €</td>
+                <td>{{ achat.note|default:"—" }}</td>
+                <td>
+                    {% if achat.justificatif %}<a href="{{ achat.justificatif.url }}">Télécharger</a>{% endif %}
+                    {% for facture in achat.factures.all %}
+                    <a href="{% url 'telecharger_facture' facture.pk %}">Facture</a>
+                    {% endfor %}
+                    {% if not achat.justificatif and not achat.factures.all %}—{% endif %}
+                </td>
+                <td>{% if achat.validee %}
+                    <span class="badge bg-success">Validé le {{ achat.validee_le|date:"d/m/Y H:i" }}</span>
+                    {% else %}<span class="badge bg-warning">Brouillon</span>{% endif %}</td>
+                <td>
+                    {% if not achat.validee %}
+                    <a href="{% url 'modifier_achat_espece' achat.pk %}" class="btn btn-green btn-small">Modifier</a>
+                    <a href="{% url 'supprimer_achat_espece' achat.pk %}" class="btn btn-red btn-small">Supprimer</a>
+                    <a href="{% url 'valider_achat_espece' achat.pk %}" class="btn btn-blue btn-small">Valider définitivement</a>
+                    {% else %}<strong>Verrouillée</strong>{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9" style="text-align: center;">Aucun achat en espèces enregistré.</td></tr>
+            {% endfor %}
+            {% if object_list %}
+            <tr style="font-weight: bold; background: #f8f9fa;"><td colspan="4">Total des achats enregistrés manuellement</td><td>{{ total|floatformat:2 }} €</td><td colspan="4"></td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3>Factures payées en espèces</h3>
+    <p>Ces factures restent enregistrées dans la liste des factures ; elles sont présentées ici en lecture seule pour éviter les doublons.</p>
+    <table>
+        <thead><tr><th>Date</th><th>Fournisseur</th><th>Nature</th><th>Total TTC</th><th>Justificatif</th><th></th></tr></thead>
+        <tbody>
+            {% for facture in factures_especes %}
+            <tr>
+                <td>{{ facture.date_facture|date:"d/m/Y" }}</td>
+                <td>{{ facture.beneficiaire }}</td>
+                <td>{{ facture.get_nature_display|default:"—" }}</td>
+                <td class="red">{{ facture.montant_ttc|floatformat:2 }} €</td>
+                <td><a href="{% url 'telecharger_facture' facture.pk %}">Ouvrir la facture</a></td>
+                <td><a href="{% url 'modifier_facture' facture.pk %}" class="btn btn-green btn-small">Modifier</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align: center;">Aucune facture payée en espèces non liée à un achat existant.</td></tr>
+            {% endfor %}
+            {% if factures_especes %}
+            <tr style="font-weight: bold; background: #f8f9fa;"><td colspan="3">Total TTC des factures affichées</td><td>{{ total_factures_especes|floatformat:2 }} €</td><td colspan="2"></td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h2>Espèces encaissées</h2>
+    <a href="{% url 'ajouter_especes' %}" class="btn btn-green">+ Ajouter des espèces</a>
+</div>
+<p>Saisissez les recettes reçues en espèces et ne figurant pas sur le relevé bancaire (collectes, dons…). Elles restent incluses dans les bilans, même en brouillon.</p>
+<p><strong>Dépôt à la banque :</strong> ne saisissez pas le dépôt comme une nouvelle recette ici. Il s’agit d’un transfert interne, à classer « Dépôt espèces » depuis le relevé; les recettes d’origine doivent être enregistrées une seule fois à leur réception.</p>
+
+<div class="card">
+    <table>
+        <thead><tr><th>Date</th><th>Compte</th><th>Montant</th><th>Note</th><th>État</th><th>Actions</th></tr></thead>
+        <tbody>
+            {% for e in object_list %}
+            <tr>
+                <td>{{ e.date|date:"d/m/Y" }}</td>
+                <td>{{ e.compte }}</td>
+                <td class="green">{{ e.montant|floatformat:2 }} €</td>
+                <td>{{ e.note|default:"—" }}</td>
+                <td>{% if e.validee %}
+                    <span class="badge bg-success">Validée le {{ e.validee_le|date:"d/m/Y H:i" }}</span>
+                    {% else %}<span class="badge bg-warning">Brouillon</span>{% endif %}</td>
+                <td>
+                    {% if not e.validee %}
+                    <a href="{% url 'modifier_especes' e.pk %}" class="btn btn-green btn-small">Modifier</a>
+                    <a href="{% url 'supprimer_especes' e.pk %}" class="btn btn-red btn-small">Supprimer</a>
+                    <a href="{% url 'valider_especes' e.pk %}" class="btn btn-blue btn-small">Valider définitivement</a>
+                    {% else %}<strong>Verrouillée</strong>{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align: center;">Aucune espèce saisie.</td></tr>
+            {% endfor %}
+            {% if object_list %}
+            <tr style="font-weight: bold; background: #f8f9fa;"><td colspan="2">Total</td><td>{{ total|floatformat:2 }} €</td><td colspan="3"></td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

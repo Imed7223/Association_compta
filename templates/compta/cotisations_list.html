@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Cotisations des adhérents{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h1>Cotisations des adhérents</h1>
+    <a href="{% url 'ajouter_cotisation' %}" class="btn btn-green">+ Ajouter une cotisation</a>
+</div>
+<p>Les cotisations en espèces sont inscrites au compte 756000 et intégrées au bilan, au journal et aux exports.</p>
+<p><strong>Total des adhésions : {{ total_general|floatformat:2 }} €</strong>
+    (espèces : {{ total_especes|floatformat:2 }} € · relevés bancaires : {{ total_bancaire|floatformat:2 }} €)</p>
+<div class="card">
+    <table>
+        <thead><tr><th>Date</th><th>Compte de caisse</th><th>Adhérent</th><th>Référence / motif</th><th>Compte comptable</th><th>Montant</th><th></th></tr></thead>
+        <tbody>
+            {% for cotisation in object_list %}
+            <tr>
+                <td>{{ cotisation.date|date:"d/m/Y" }}</td>
+                <td>{{ cotisation.compte }}</td>
+                <td>{{ cotisation.adherent }}</td>
+                <td>{{ cotisation.note|default:"—" }}</td>
+                <td>756000</td>
+                <td>{{ cotisation.montant|floatformat:2 }} €</td>
+                <td><a href="{% url 'modifier_cotisation' cotisation.pk %}" class="btn btn-green btn-small">Modifier</a>
+                    <a href="{% url 'supprimer_cotisation' cotisation.pk %}" class="btn btn-red btn-small">Supprimer</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="text-align: center;">Aucune cotisation enregistrée.</td></tr>
+            {% endfor %}
+            {% if object_list %}
+            <tr style="font-weight: bold; background: #f8f9fa;"><td colspan="5">Total</td><td>{{ total|floatformat:2 }} €</td><td></td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+<div class="card">
+    <h2>Cotisations reçues sur les relevés bancaires</h2>
+    <p>Les opérations positives dont le libellé mentionne une cotisation, une adhésion ou un virement nominatif du type « VIR SEPA MR… » apparaissent ici automatiquement et sont classées en 756000 dans le bilan. Les encaissements CB de l’association ne sont pas inclus.</p>
+    <table>
+        <thead><tr><th>Date</th><th>Compte bancaire</th><th>Libellé du relevé</th><th>Intitulé</th><th>Compte comptable</th><th>Montant</th></tr></thead>
+        <tbody>
+            {% for operation in operations_bancaires %}
+            <tr>
+                <td>{{ operation.date_operation|date:"d/m/Y" }}</td>
+                <td>{{ operation.releve.compte }}</td>
+                <td>{{ operation.libelle }}</td>
+                <td>{{ operation.intitule|default:"—" }}</td>
+                <td>756000</td>
+                <td>{{ operation.montant|floatformat:2 }} €</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align: center;">Aucune cotisation correspondante trouvée dans les relevés importés.</td></tr>
+            {% endfor %}
+            {% if operations_bancaires %}
+            <tr style="font-weight: bold; background: #f8f9fa;">
+                <td colspan="5">Total des adhésions par banque</td>
+                <td>{{ total_bancaire|floatformat:2 }} €</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

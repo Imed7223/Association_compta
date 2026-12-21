@@ -1,0 +1,341 @@
+{% extends 'base.html' %}
+
+{% block title %}Bilan {{ annee }}{% endblock %}
+
+{% block content %}
+<style>
+    .bilan h2 { background: #2c3e50; color: white; padding: 9px 14px; margin: 25px 0 12px; font-size: 17px; border-radius: 6px; }
+    .bilan h2.bilan-actif-passif { background: #245b78; }
+    .bilan h2.bilan-resultat { background: #6f42c1; }
+    .bilan h2.bilan-compte-resultat { background: #3d7d63; }
+    .bilan .table-actif th { background: #dbeaf3; color: #245b78; }
+    .bilan .table-passif th { background: #eee7f7; color: #6f42c1; }
+    .bilan .table-charges th { background: #fdeaea; color: #b83232; }
+    .bilan .table-produits th { background: #e8f5ec; color: #237a43; }
+    .bilan .table-actif tr.section td { background: #eef5f9; color: #245b78; }
+    .bilan .table-passif tr.section td { background: #f5f1fa; color: #6f42c1; }
+    .bilan .table-charges tr.section td { background: #fff1f1; color: #b83232; }
+    .bilan .table-produits tr.section td { background: #eff8f2; color: #237a43; }
+    .bilan .table-charges tr.total-charges td,
+    .bilan .table-charges tr.total-charges td.num { background: #fff1f1; color: #b83232; }
+    .bilan .table-produits tr.total-produits td,
+    .bilan .table-produits tr.total-produits td.num { background: #eff8f2; color: #237a43; }
+    .bilan .bilan-excedent td { color: #237a43; background: #eff8f2; }
+    .bilan .bilan-deficit td { color: #b83232; background: #fff1f1; }
+    .bilan-repartition h2 { background: #edf2f7; color: #2c3e50; }
+    .bilan-repartition th { background: #edf2f7; color: #2c3e50; }
+    .bilan-repartition tr:nth-child(4n+1) td { background: #fafbfc; }
+    .bilan .cols { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+    .bilan .cols > div { flex: 1; min-width: 330px; }
+    .bilan table { margin-top: 0; }
+    .bilan th { background: #ecf0f1; color: #2c3e50; }
+    .bilan td.num, .bilan th.num { text-align: right; white-space: nowrap; }
+    .bilan tr.section td { font-weight: bold; background: #f8f9fa; }
+    .bilan tr.total td { font-weight: bold; border-top: 2px solid #2c3e50; background: #f8f9fa; }
+    .bilan tr.alerte td { color: #c0392b; font-weight: bold; }
+    .bilan .titre { text-align: center; margin-bottom: 5px; }
+    .bilan .sous-titre { text-align: center; color: #7f8c8d; margin-top: 0; }
+    .bilan .note { font-size: 12px; color: #7f8c8d; margin-top: 15px; }
+    .bilan-tabs { display: flex; gap: 6px; border-bottom: 2px solid #dfe6ea; margin-bottom: 16px; }
+    .bilan-tab { border: 0; background: transparent; color: #526575; padding: 11px 16px; font: inherit; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+    .bilan-tab:hover { color: #245b78; background: #eef5f9; }
+    .bilan-tab[aria-selected="true"] { color: #245b78; border-bottom-color: #245b78; }
+    .bilan-tab:focus-visible { outline: 2px solid #245b78; outline-offset: 2px; }
+    .bilan-tabpanel[hidden] { display: none; }
+    .ecritures-table-wrap { overflow-x: auto; }
+    .ecritures-table { min-width: 1050px; }
+    .ecritures-table .debit { color: #b83232; font-weight: 600; text-align: right; white-space: nowrap; }
+    .ecritures-table .credit { color: #237a43; font-weight: 600; text-align: right; white-space: nowrap; }
+    .ecritures-table .ecriture-detail { display: block; color: #7f8c8d; font-size: 12px; margin-top: 3px; }
+</style>
+
+<div class="no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    {% include 'compta/_annee.html' %}
+    <button onclick="window.print()" class="btn btn-dark">Imprimer / PDF</button>
+</div>
+
+{% if factures_especes_compte_indetermine %}
+<div class="card">Le compte de caisse de certaines factures payées en espèces ne peut pas être déterminé automatiquement (aucun compte ou plusieurs comptes bancaires enregistrés). Le bilan général les inclut ; liez-les à un achat en espèces associé au bon compte pour les ventiler.</div>
+{% endif %}
+
+{% if not premier_releve %}
+<div class="card">Aucun relevé importé pour {{ annee }}. <a href="{% url 'importer_releve' %}">Importer des relevés (PDF)</a> pour établir le bilan.</div>
+{% else %}
+<div class="bilan-tabs no-print" role="tablist" aria-label="Sections du bilan">
+    <button class="bilan-tab" id="bilan-tab" type="button" role="tab" aria-selected="true"
+            aria-controls="bilan-panel" onclick="afficherOngletBilan(this)">Bilan annuel consolidé</button>
+    <button class="bilan-tab" id="bilan-general-tab" type="button" role="tab" aria-selected="false"
+            aria-controls="bilan-general-panel" tabindex="-1" onclick="afficherOngletBilan(this)">Bilan général</button>
+    <button class="bilan-tab" id="ecritures-tab" type="button" role="tab" aria-selected="false"
+            aria-controls="ecritures-panel" tabindex="-1" onclick="afficherOngletBilan(this)">Écritures comptables</button>
+</div>
+<section class="bilan-tabpanel" id="bilan-panel" role="tabpanel" aria-labelledby="bilan-tab">
+<div class="card bilan">
+    <h2 class="bilan-actif-passif" style="margin-top: 0;">Détail des relevés mensuels</h2>
+    <p class="note">Chaque relevé est présenté séparément avec ses soldes, recettes, dépenses et son résultat mensuel.</p>
+    {% for mensuel in bilans_mensuels %}
+    <div class="bilan-mensuel">
+        <h3>{{ mensuel.mois }} {{ mensuel.annee }}{% if mensuel.reference %} — référence d'ouverture (hors exercice {{ annee }}){% endif %}</h3>
+        <table class="table-actif">
+            <thead><tr>
+                <th>BILAN MENSUEL</th>
+                <th class="num">Ouverture</th>
+                <th class="num">Clôture</th>
+            </tr></thead>
+            <tbody>
+                <tr><td>Banque — {{ compte }}</td>
+                    <td class="num">{{ mensuel.releve.solde_initial|floatformat:2 }} €</td>
+                    <td class="num">{{ mensuel.releve.solde_final|floatformat:2 }} €</td></tr>
+            </tbody>
+        </table>
+        <div class="cols" style="margin-top: 14px;">
+            <div>
+                <table class="table-charges">
+                    <thead><tr><th>CHARGES</th><th class="num">Montant</th></tr></thead>
+                    <tbody>
+                        {% for charge in mensuel.charges %}
+                        <tr><td>{{ charge.intitule }}</td><td class="num">{{ charge.total|floatformat:2 }} €</td></tr>
+                        {% empty %}
+                        <tr><td colspan="2" style="text-align: center;">Aucune charge.</td></tr>
+                        {% endfor %}
+                        <tr class="total-charges total"><td>Total des charges</td><td class="num">{{ mensuel.total_charges|floatformat:2 }} €</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div>
+                <table class="table-produits">
+                    <thead><tr><th>PRODUITS</th><th class="num">Montant</th></tr></thead>
+                    <tbody>
+                        {% for produit in mensuel.produits %}
+                        <tr><td>{{ produit.libelle }}</td><td class="num">{{ produit.total|floatformat:2 }} €</td></tr>
+                        {% empty %}
+                        <tr><td colspan="2" style="text-align: center;">Aucun produit.</td></tr>
+                        {% endfor %}
+                        <tr class="total-produits total"><td>Total des produits</td><td class="num">{{ mensuel.total_produits|floatformat:2 }} €</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <table style="margin-top: 14px;">
+            <tbody>
+                <tr class="total"><td>Résultat du mois</td><td class="num">{{ mensuel.resultat|floatformat:2 }} €</td></tr>
+            </tbody>
+        </table>
+    </div>
+    {% empty %}
+    <p>Aucun relevé mensuel disponible.</p>
+    {% endfor %}
+</div>
+</section>
+
+<section class="bilan-tabpanel" id="bilan-general-panel" role="tabpanel"
+         aria-labelledby="bilan-general-tab" hidden>
+<div class="card bilan">
+    <p class="sous-titre">Association Musulmane Dauphinoise — Mosquée Ibn Badis</p>
+    <h1 class="titre">BILAN FINANCIER — EXERCICE {{ annee }}</h1>
+    <p class="sous-titre">Tous les comptes — du {{ date_debut_tous|date:"d/m/Y" }} au {{ date_fin_exercice|date:"d/m/Y" }}</p>
+    <p class="note">{{ nombre_mois_tous }}/12 mois regroupés{% if decembre_precedent_inclus %}, avec décembre {{ annee_precedente }} comme référence d'ouverture{% endif %}.</p>
+    {% if mois_manquants_tous %}
+    <p class="note" style="color: #c0392b;">Relevés manquants : {{ mois_manquants_tous|join:", " }}.</p>
+    {% endif %}
+
+    <h2 class="bilan-actif-passif">I. BILAN</h2>
+    <div class="cols">
+        <div>
+            <table class="table-actif">
+                <thead><tr>
+                    <th>ACTIF</th>
+                    <th class="num">Ouverture</th>
+                    <th class="num">Clôture</th>
+                </tr></thead>
+                <tbody>
+                    <tr class="section"><td colspan="3">Disponibilités</td></tr>
+                    <tr><td>Banques — tous les comptes</td>
+                        <td class="num">{{ ouverture_tous|floatformat:2 }} €</td>
+                        <td class="num">{{ cloture_banque_tous|floatformat:2 }} €</td></tr>
+                    <tr><td>Caisse — espèces enregistrées</td>
+                        <td class="num">—</td>
+                        <td class="num">{{ total_especes_tous|floatformat:2 }} €</td></tr>
+                    <tr class="total"><td>TOTAL ACTIF</td>
+                        <td class="num">{{ ouverture_tous|floatformat:2 }} €</td>
+                        <td class="num">{{ actif_tous|floatformat:2 }} €</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div>
+            <table class="table-passif">
+                <thead><tr>
+                    <th>PASSIF</th>
+                    <th class="num">Ouverture</th>
+                    <th class="num">Clôture</th>
+                </tr></thead>
+                <tbody>
+                    <tr class="section"><td colspan="3">Fonds associatifs</td></tr>
+                    <tr><td>Report à nouveau</td>
+                        <td class="num">{{ ouverture_tous|floatformat:2 }} €</td>
+                        <td class="num">{{ ouverture_tous|floatformat:2 }} €</td></tr>
+                    <tr><td>Résultat de l'exercice ({% if excedent_tous %}excédent{% else %}déficit{% endif %})</td>
+                        <td class="num">—</td>
+                        <td class="num">{{ resultat_tous|floatformat:2 }} €</td></tr>
+                    {% if ecart_tous %}
+                    <tr class="alerte"><td>Écart à justifier</td>
+                        <td class="num">—</td><td class="num">{{ ecart_tous|floatformat:2 }} €</td></tr>
+                    {% endif %}
+                    <tr class="total"><td>TOTAL PASSIF</td>
+                        <td class="num">{{ ouverture_tous|floatformat:2 }} €</td>
+                        <td class="num">{{ actif_tous|floatformat:2 }} €</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if nombre_controles_ouverture %}
+    <p class="note">Contrôle décembre {{ annee_precedente }} / ouverture {{ annee }} :
+        {% if controle_ouverture_tous %}écart de {{ controle_ouverture_tous|floatformat:2 }} €{% else %}concordant{% endif %}.</p>
+    {% endif %}
+
+    <h2 class="bilan-compte-resultat">II. COMPTE DE RÉSULTAT</h2>
+    <div class="cols">
+        <div>
+            <table class="table-charges">
+                <thead><tr><th>CHARGES (dépenses)</th><th class="num">Montant</th></tr></thead>
+                <tbody>
+                    {% for charge in charges_lignes_tous %}
+                    <tr><td>{{ charge.intitule }}</td><td class="num">{{ charge.total|floatformat:2 }} €</td></tr>
+                    {% empty %}
+                    <tr><td colspan="2" style="text-align: center;">Aucune charge.</td></tr>
+                    {% endfor %}
+                    <tr class="section total-charges"><td>Total des charges</td><td class="num">{{ charges_tous|floatformat:2 }} €</td></tr>
+                    {% if excedent_tous %}
+                    <tr class="section"><td>EXCÉDENT DE L'EXERCICE</td><td class="num">{{ resultat_tous|floatformat:2 }} €</td></tr>
+                    {% endif %}
+                    <tr class="total"><td>TOTAL</td><td class="num">{{ total_total_tous|floatformat:2 }} €</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div>
+            <table class="table-produits">
+                <thead><tr><th>PRODUITS (recettes)</th><th class="num">Montant</th></tr></thead>
+                <tbody>
+                    {% for produit in produits_lignes_tous %}
+                    <tr><td>{{ produit.libelle }}</td><td class="num">{{ produit.total|floatformat:2 }} €</td></tr>
+                    {% empty %}
+                    <tr><td colspan="2" style="text-align: center;">Aucun produit.</td></tr>
+                    {% endfor %}
+                    <tr class="section total-produits"><td>Total des produits</td><td class="num">{{ produits_tous|floatformat:2 }} €</td></tr>
+                    {% if not excedent_tous %}
+                    <tr class="alerte"><td>DÉFICIT DE L'EXERCICE</td><td class="num">{{ resultat_tous|floatformat:2 }} €</td></tr>
+                    {% endif %}
+                    <tr class="total"><td>TOTAL</td><td class="num">{{ total_total_tous|floatformat:2 }} €</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <h2 class="bilan-resultat">III. RÉSULTAT DE L'EXERCICE</h2>
+    <table>
+        <tbody>
+            <tr><td>Total des produits</td><td class="num">{{ produits_tous|floatformat:2 }} €</td></tr>
+            <tr><td>− Total des charges</td><td class="num">{{ charges_tous|floatformat:2 }} €</td></tr>
+            <tr class="total {% if excedent_tous %}bilan-excedent{% else %}bilan-deficit{% endif %}">
+                <td>{% if excedent_tous %}EXCÉDENT{% else %}DÉFICIT{% endif %}</td>
+                <td class="num">{{ resultat_tous|floatformat:2 }} €</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2 class="bilan-actif-passif">IV. BILAN FINAL CONSOLIDÉ</h2>
+    <table>
+        <tbody>
+            <tr><td>Solde d'ouverture — tous les comptes</td><td class="num">{{ ouverture_tous|floatformat:2 }} €</td></tr>
+            <tr><td>Résultat annuel</td><td class="num">{{ resultat_tous|floatformat:2 }} €</td></tr>
+            <tr class="total"><td>Disponibilités à la clôture (banque et caisse)</td><td class="num">{{ actif_tous|floatformat:2 }} €</td></tr>
+            <tr class="{% if ecart_tous %}alerte{% else %}section{% endif %}">
+                <td>Contrôle du bilan</td>
+                <td class="num">{% if ecart_tous %}Écart à justifier : {{ ecart_tous|floatformat:2 }} €{% else %}Équilibré{% endif %}</td>
+            </tr>
+        </tbody>
+    </table>
+    <p class="note">Bilan consolidé établi à partir de tous les relevés bancaires importés et des encaissements en espèces. Les immobilisations, créances et dettes ne sont pas suivies dans le logiciel.</p>
+
+    <h2>Répartition par poste</h2>
+    <small>Chaque poste de dépense est classé selon son total annuel consolidé.</small>
+    <table>
+        <thead><tr><th>Tranche</th><th>Postes</th><th>Total</th></tr></thead>
+        <tbody>
+            {% for tranche in tranches_tous %}
+            <tr><td>{{ tranche.libelle }}</td><td>{{ tranche.nombre }}</td><td>{{ tranche.total|floatformat:2 }} €</td></tr>
+            {% if tranche.postes %}
+            <tr><td colspan="3" style="font-size: 12px; color: #7f8c8d;">
+                {% for poste in tranche.postes %}{{ poste.intitule }} ({{ poste.total|floatformat:2 }} €){% if not forloop.last %} · {% endif %}{% endfor %}
+            </td></tr>
+            {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+</section>
+
+<section class="bilan-tabpanel" id="ecritures-panel" role="tabpanel" aria-labelledby="ecritures-tab" hidden>
+    <div class="card">
+        <h1>Écritures comptables — {{ annee }}</h1>
+        <p class="note">Journal en partie double. Les comptes PCG sont proposés automatiquement à titre indicatif et restent à valider par votre expert-comptable.</p>
+        <div class="no-print" style="display: flex; gap: 8px; margin-bottom: 12px;">
+            <a class="btn btn-dark" href="{% url 'journal_comptable_csv' %}?compte={{ compte|urlencode }}&amp;annee={{ annee }}">Exporter en CSV</a>
+            <a class="btn btn-dark" href="{% url 'journal_comptable_pdf' %}?compte={{ compte|urlencode }}&amp;annee={{ annee }}">Exporter en PDF</a>
+        </div>
+        <div class="ecritures-table-wrap">
+            <table class="ecritures-table">
+                <thead>
+                    <tr>
+                        <th>Journal</th>
+                        <th>Date</th>
+                        <th>N° pièce</th>
+                        <th>N° compte</th>
+                        <th>Intitulé du compte</th>
+                        <th>Libellé</th>
+                        <th class="debit">Débit</th>
+                        <th class="credit">Crédit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in journal_comptable %}
+                    <tr>
+                        <td>{{ e.journal }}</td>
+                        <td>{{ e.date|date:"d/m/Y" }}</td>
+                        <td>{{ e.piece }}</td>
+                        <td>{{ e.compte }}</td>
+                        <td>{{ e.intitule_compte }}</td>
+                        <td>{{ e.libelle }}</td>
+                        <td class="debit">{% if e.debit %}{{ e.debit|floatformat:2 }} €{% else %}—{% endif %}</td>
+                        <td class="credit">{% if e.credit %}{{ e.credit|floatformat:2 }} €{% else %}—{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" style="text-align: center;">Aucune écriture pour cette période.</td></tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="section">
+                        <td colspan="6">Totaux</td>
+                        <td class="debit">{{ total_journal_debits|floatformat:2 }} €</td>
+                        <td class="credit">{{ total_journal_credits|floatformat:2 }} €</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function afficherOngletBilan(bouton) {
+    document.querySelectorAll('.bilan-tab').forEach((tab) => {
+        const actif = tab === bouton;
+        tab.setAttribute('aria-selected', actif ? 'true' : 'false');
+        tab.tabIndex = actif ? 0 : -1;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = !actif;
+    });
+}
+</script>
+{% endblock %}

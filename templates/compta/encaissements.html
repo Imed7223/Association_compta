@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Encaissements {{ annee }}{% endblock %}
+
+{% block content %}
+<h1>Encaissements {{ annee }}{% if comptes|length > 1 %} — {{ compte }}{% endif %}</h1>
+{% include 'compta/_annee.html' %}
+
+<div class="card" style="overflow-x: auto;">
+    <table>
+        <thead>
+            <tr>
+                <th></th>
+                {% for m in mois %}<th>{{ m }}</th>{% endfor %}
+                <th>TOTAL</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for l in lignes %}
+            <tr class="credit-row">
+                <td>{{ l.libelle }}</td>
+                {% for v in l.mois %}<td class="credit-amount">{% if v %}{{ v|floatformat:2 }}{% endif %}</td>{% endfor %}
+                <td class="credit-amount">{{ l.total|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+            <tr class="credit-row" style="font-weight: bold;">
+                <td>TOTAL</td>
+                {% for v in totaux_mois %}<td class="credit-amount">{% if v %}{{ v|floatformat:2 }}{% endif %}</td>{% endfor %}
+                <td class="credit-amount">{{ total_general|floatformat:2 }} €</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+{% endblock %}

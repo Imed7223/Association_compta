@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+
+{% block title %}Modifier l'opération{% endblock %}
+
+{% block content %}
+<h2>Modifier l'opération</h2>
+<div class="card">
+    <strong>{{ object.date_operation|date:"d/m/Y" }}</strong> — {{ object.libelle }} — {{ object.montant|floatformat:2 }} €
+    {% if object.detail %}<pre style="white-space: pre-wrap; color: #7f8c8d;">{{ object.detail }}</pre>{% endif %}
+</div>
+<div class="form-card">
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-green">Enregistrer</button>
+        <a href="{% url 'releve_detail' object.releve_id %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

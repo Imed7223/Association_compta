@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+
+{% block title %}Espèces encaissées{% endblock %}
+
+{% block content %}
+<h2>{% if object %}Modifier{% else %}Ajouter{% endif %} des espèces encaissées</h2>
+<div class="form-card">
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-green">Enregistrer</button>
+        <a href="{% url 'especes' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

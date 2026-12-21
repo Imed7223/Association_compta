@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+
+{% block title %}Supprimer le relevé{% endblock %}
+
+{% block content %}
+<h2>Supprimer le relevé n° {{ releve.numero }} ?</h2>
+<p>Toutes ses opérations seront supprimées. Vous pourrez ensuite le réimporter.</p>
+<form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-red">Oui, supprimer</button>
+    <a href="{% url 'releve_detail' releve.pk %}" class="btn btn-dark">Annuler</a>
+</form>
+{% endblock %}

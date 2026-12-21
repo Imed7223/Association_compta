@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block title %}Aides financières versées{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h1>Aides financières versées</h1>
+    <a href="{% url 'ajouter_aide_financiere' %}" class="btn btn-green">+ Ajouter une aide</a>
+</div>
+<p>Cette page enregistre les paiements en espèces. Les paiements bancaires sont à classer depuis les opérations du relevé. Les brouillons restent inclus dans les bilans; une validation définitive bloque leur modification et leur suppression.</p>
+<div class="card">
+    <table>
+        <thead><tr><th>Date</th><th>Compte de caisse</th><th>Bénéficiaire</th><th>Nature</th><th>Compte comptable</th><th>Montant</th><th>Justificatif</th><th>État</th><th>Actions</th></tr></thead>
+        <tbody>
+            {% for aide in object_list %}
+            <tr>
+                <td>{{ aide.date|date:"d/m/Y" }}</td>
+                <td>{{ aide.compte }}</td>
+                <td>{{ aide.beneficiaire }}</td>
+                <td>{{ aide.get_type_aide_display }}</td>
+                <td>{% if aide.type_aide == "AIDE_DIRECTE" %}657000{% else %}623800{% endif %}</td>
+                <td>{{ aide.montant|floatformat:2 }} €</td>
+                <td>{% if aide.justificatif %}<a href="{% url 'justificatif_aide_financiere' aide.pk %}">Télécharger</a>{% else %}—{% endif %}</td>
+                <td>{% if aide.validee %}
+                    <span class="badge bg-success">Validée le {{ aide.validee_le|date:"d/m/Y H:i" }}</span>
+                    {% else %}<span class="badge bg-warning">Brouillon</span>{% endif %}</td>
+                <td>{% if not aide.validee %}
+                    <a href="{% url 'modifier_aide_financiere' aide.pk %}" class="btn btn-green btn-small">Modifier</a>
+                    <a href="{% url 'supprimer_aide_financiere' aide.pk %}" class="btn btn-red btn-small">Supprimer</a>
+                    <a href="{% url 'valider_aide_financiere' aide.pk %}" class="btn btn-blue btn-small">Valider définitivement</a>
+                    {% else %}<strong>Verrouillée</strong>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9" style="text-align: center;">Aucune aide enregistrée.</td></tr>
+            {% endfor %}
+            {% if object_list %}
+            <tr style="font-weight: bold; background: #f8f9fa;"><td colspan="5">Total</td><td>{{ total|floatformat:2 }} €</td><td colspan="3"></td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

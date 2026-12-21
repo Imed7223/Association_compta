@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Relevé n° {{ releve.numero }}{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h1>Relevé n° {{ releve.numero }} au {{ releve.date_fin|date:"d/m/Y" }} <small style="font-size: 16px; color: #7f8c8d;">— {{ releve.compte }}</small></h1>
+    <div>
+        <a href="{{ releve.fichier.url }}" target="_blank" class="btn btn-dark">Voir le PDF</a>
+        <a href="{% url 'supprimer_releve' releve.pk %}" class="btn btn-red">Supprimer</a>
+        <a href="{% url 'releves' %}" class="btn btn-blue">Retour</a>
+    </div>
+</div>
+
+<div class="stats">
+    <div class="card"><h3>Solde initial</h3><div class="amount">{{ releve.solde_initial|floatformat:2 }} €</div></div>
+    <div class="card"><h3>Total crédits</h3><div class="amount green">{{ total_credit|floatformat:2 }} €</div></div>
+    <div class="card"><h3>Total débits</h3><div class="amount red">{{ total_debit|floatformat:2 }} €</div></div>
+    <div class="card"><h3>Solde final</h3><div class="amount">{{ releve.solde_final|floatformat:2 }} €</div></div>
+</div>
+
+{% if releve.avertissements %}
+<div class="card" style="border-left: 5px solid #e74c3c;"><strong>À vérifier :</strong> {{ releve.avertissements|linebreaksbr }}</div>
+{% else %}
+<div class="card" style="border-left: 5px solid #27ae60;">Contrôle OK : solde initial + opérations = solde final du relevé.</div>
+{% endif %}
+
+<div class="card">
+    <h2>Résumé d'activité</h2>
+    <table>
+        <thead><tr><th>Catégorie</th><th>Nombre</th><th>Montant</th></tr></thead>
+        <tbody>
+            {% for r in resume %}
+            <tr class="{% if r.total < 0 %}debit-row{% else %}credit-row{% endif %}"><td>{{ r.libelle }}</td><td>{{ r.nombre }}</td>
+                <td class="{% if r.total < 0 %}red{% else %}green{% endif %}">{{ r.total|floatformat:2 }} €</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>Opérations</h2>
+    <table>
+        <thead><tr><th>Date</th><th>Libellé</th><th>Type</th><th>Intitulé</th><th>Montant</th></tr></thead>
+        <tbody>
+            {% for o in operations %}
+            <tr class="{% if o.montant < 0 %}debit-row{% else %}credit-row{% endif %}">
+                <td>{{ o.date_operation|date:"d/m/Y" }}</td>
+                <td>{{ o.libelle }}</td>
+                <td>{{ o.get_type_op_display }}</td>
+                <td>{{ o.intitule }}</td>
+                <td class="{% if o.montant < 0 %}red{% else %}green{% endif %}">{{ o.montant|floatformat:2 }} €</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

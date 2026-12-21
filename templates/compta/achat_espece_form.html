@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if object %}Modifier{% else %}Ajouter{% endif %} un achat en espèces{% endblock %}
+
+{% block content %}
+<h1>{% if object %}Modifier{% else %}Ajouter{% endif %} un achat payé en espèces</h1>
+<div class="form-card">
+    <p>L'achat réduit la caisse et sera inclus dans les charges. N'enregistrez pas ici un achat payé par banque ou déjà saisi comme facture.</p>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-green">Enregistrer l'achat</button>
+        <a href="{% url 'achats_especes' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

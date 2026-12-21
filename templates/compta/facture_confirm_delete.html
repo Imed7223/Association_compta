@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %}Supprimer la facture{% endblock %}
+
+{% block content %}
+<h1>Supprimer cette facture ?</h1>
+<div class="form-card">
+    <p>
+        <strong>{{ facture.beneficiaire }}</strong>
+        {% if facture.reference %}— réf. {{ facture.reference }}{% endif %}<br>
+        {{ facture.date_facture|date:"d/m/Y" }} — {{ facture.montant_ttc|floatformat:2 }} €
+    </p>
+    {% if facture.rapprochee %}
+    <p class="badge bg-warning">Cette pièce est rapprochée d'une opération. Le lien sera supprimé, l'opération elle-même est conservée.</p>
+    {% endif %}
+    <p>Le fichier joint sera aussi supprimé. Cette action est définitive.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-red">Oui, supprimer</button>
+        <a href="{% url 'factures' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

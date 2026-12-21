@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}Dépenses {{ annee }}{% endblock %}
+
+{% block content %}
+<h1>Dépenses {{ annee }}{% if comptes|length > 1 %} — {{ compte }}{% endif %}</h1>
+{% include 'compta/_annee.html' %}
+
+<div class="card" style="overflow-x: auto;">
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th><th>Intitulé</th>
+                {% for c in colonnes %}<th>{{ c }}</th>{% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for l in lignes %}
+            <tr class="debit-row">
+                <td>{{ l.date|date:"d/m/Y" }}</td>
+                <td>{{ l.intitule }}</td>
+                {% for v in l.colonnes %}<td class="debit-amount">{% if v %}{{ v|floatformat:2 }}{% endif %}</td>{% endfor %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="text-align: center;">Aucune dépense.</td></tr>
+            {% endfor %}
+            <tr class="debit-row" style="font-weight: bold;">
+                <td colspan="2">Totaux</td>
+                {% for v in totaux %}<td class="debit-amount">{{ v|floatformat:2 }}</td>{% endfor %}
+            </tr>
+        </tbody>
+    </table>
+    <p class="debit-amount" style="font-size: 1.2em;">Total des dépenses (débits) : {{ total_general|floatformat:2 }} €</p>
+</div>
+{% endblock %}

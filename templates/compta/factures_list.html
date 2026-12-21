@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}Factures et rapprochement{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h1>Factures et rapprochement bancaire</h1>
+    <div style="display: flex; gap: 10px;">
+        <a href="{% url 'ajouter_facture' %}" class="btn btn-green">+ Ajouter une pièce</a>
+        <form method="post" action="{% url 'rapprocher_auto' %}">{% csrf_token %}
+            <button type="submit" class="btn btn-dark">Rapprocher automatiquement</button></form>
+    </div>
+</div>
+<p>Chaque pièce est liée à l'opération qui la justifie. Le rapprochement automatique propose les opérations de même montant, à moins de 15 jours avant ou 60 jours après la date de la pièce.</p>
+
+<div class="card">
+    <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Tiers</th><th>Réf.</th><th>Nature</th><th>Montant</th><th>Mode de paiement</th><th>Rapprochement</th><th></th></tr></thead>
+        <tbody>
+            {% for l in lignes %}{% with f=l.facture %}
+            <tr>
+                <td>{{ f.date_facture|date:"d/m/Y" }}</td>
+                <td>{{ f.get_type_piece_display }}</td>
+                <td>{{ f.beneficiaire }}</td>
+                <td>{{ f.reference|default:"—" }}</td>
+                <td>{{ f.get_nature_display|default:"—" }}</td>
+                <td>{{ f.montant_ttc|floatformat:2 }} €</td>
+                <td>{{ f.get_mode_paiement_display|default:"—" }}</td>
+                <td>
+                    {% if f.operation %}<span class="badge bg-success">Banque {{ f.operation.date_operation|date:"d/m/Y" }} · {{ f.operation.libelle|truncatechars:30 }}</span>
+                    {% elif f.achat_espece %}<span class="badge bg-success">Achat espèces {{ f.achat_espece.date|date:"d/m/Y" }}</span>
+                    {% elif f.encaissement %}<span class="badge bg-success">Encaissement espèces {{ f.encaissement.date|date:"d/m/Y" }}</span>
+                    {% else %}
+                        <span class="badge bg-warning">Non rapprochée</span>
+                        {% for cible, id, libelle in l.candidats %}
+                        <form method="post" action="{% url 'rapprocher_facture' f.pk %}" style="margin-top: 4px;">
+                            {% csrf_token %}
+                            <input type="hidden" name="cible" value="{{ cible }}">
+                            <input type="hidden" name="id" value="{{ id }}">
+                            <button type="submit" class="btn btn-blue btn-small">Lier : {{ libelle }}</button>
+                        </form>
+                        {% endfor %}
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{% url 'telecharger_facture' f.pk %}" target="_blank" class="btn btn-dark btn-small">Fichier</a>
+                    <a href="{% url 'modifier_facture' f.pk %}" class="btn btn-green btn-small">Modifier</a>
+                    <a href="{% url 'supprimer_facture' f.pk %}" class="btn btn-red btn-small">Supprimer</a>
+                    {% if f.rapprochee %}
+                    <form method="post" action="{% url 'detacher_facture' f.pk %}" style="display: inline;">
+                        {% csrf_token %}<button type="submit" class="btn btn-red btn-small">Délier</button></form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endwith %}
+            {% empty %}
+            <tr><td colspan="9" style="text-align: center;">Aucune pièce enregistrée.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>Opérations bancaires sans justificatif ({{ operations_sans_piece|length }})</h2>
+    <p>Les frais bancaires, agios, retraits et dépôts d'espèces n'ont pas besoin de facture et sont exclus.</p>
+    <table>
+        <thead><tr><th>Date</th><th>Libellé</th><th>Intitulé</th><th>Montant</th></tr></thead>
+        <tbody>
+            {% for o in operations_sans_piece %}
+            <tr>
+                <td>{{ o.date_operation|date:"d/m/Y" }}</td>
+                <td>{{ o.libelle }}</td>
+                <td>{{ o.intitule|default:"—" }}</td>
+                <td class="{% if o.montant < 0 %}red{% else %}green{% endif %}">{{ o.montant|floatformat:2 }} €</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="text-align: center;">Toutes les opérations sont justifiées.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

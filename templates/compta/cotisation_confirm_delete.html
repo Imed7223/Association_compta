@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+
+{% block title %}Supprimer une cotisation{% endblock %}
+
+{% block content %}
+<h1>Supprimer la cotisation</h1>
+<div class="form-card">
+    <p>Confirmer la suppression de la cotisation de {{ object.montant|floatformat:2 }} € versée par {{ object.adherent }} le {{ object.date|date:"d/m/Y" }} ?</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-red">Supprimer</button>
+        <a href="{% url 'cotisations_adherents' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

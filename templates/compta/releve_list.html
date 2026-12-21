@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}Relevés bancaires{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h1>Relevés bancaires</h1>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <a href="{% url 'importer_releve' %}" class="btn btn-green">+ Importer des relevés (PDF)</a>
+        <form method="post" action="{% url 'regrouper_releves_auto' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-dark">Regrouper automatiquement depuis les PDF</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <table>
+        <thead>
+            <tr><th>Compte</th><th>N°</th><th>Arrêté au</th><th>Solde initial</th><th>Solde final</th><th>Opérations</th><th>Contrôle</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for r in object_list %}
+            <tr>
+                <td>{{ r.compte }}</td>
+                <td>{{ r.numero }}</td>
+                <td>{{ r.date_fin|date:"d/m/Y" }}</td>
+                <td>{{ r.solde_initial|floatformat:2 }} €</td>
+                <td>{{ r.solde_final|floatformat:2 }} €</td>
+                <td>{{ r.operations.count }}</td>
+                <td>{% if r.avertissements %}<span class="badge bg-warning">À vérifier</span>{% else %}<span class="badge bg-success">OK</span>{% endif %}</td>
+                <td>
+                    <a href="{% url 'releve_detail' r.pk %}" class="btn btn-blue btn-small">Ouvrir</a>
+                    <a href="{{ r.fichier.url }}" target="_blank" class="btn btn-dark btn-small">PDF</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" style="text-align: center;">Aucun relevé importé.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

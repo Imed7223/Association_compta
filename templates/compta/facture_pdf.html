@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}Facture {{ facture.reference|default:facture.pk }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Facture d'achat {% if facture.reference %}: {{ facture.reference }}{% endif %}</h2>
+    <p>Date : {{ facture.date_facture|date:"d/m/Y" }}</p>
+
+    <table>
+        <tr><th>Payé à</th><td>{{ facture.beneficiaire }}</td></tr>
+        <tr><th>Payé par</th><td>{{ facture.paye_par|default:"—" }}</td></tr>
+        <tr><th>Mode de paiement</th><td>{{ facture.get_mode_paiement_display|default:"—" }}</td></tr>
+        <tr><th>Nature</th><td>{{ facture.get_nature_display }}</td></tr>
+        <tr><th>Montant TTC</th><td>{{ facture.montant_ttc|floatformat:2 }} €</td></tr>
+        <tr>
+            <th>Statut</th>
+            <td>{% if facture.payee %}<span class="badge bg-success">Payée</span>{% else %}<span class="badge bg-warning">À payer</span>{% endif %}</td>
+        </tr>
+    </table>
+
+    <p class="no-print" style="margin-top: 20px;">
+        <a href="{% url 'telecharger_facture' facture.pk %}" target="_blank" class="btn btn-blue">Ouvrir le fichier</a>
+        <button onclick="window.print()" class="btn btn-dark">Imprimer cette fiche</button>
+        <a href="{% url 'dashboard' %}" class="btn btn-green">Retour</a>
+    </p>
+</div>
+{% endblock %}

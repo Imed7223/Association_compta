@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+
+{% block title %}Supprimer un achat en espèces{% endblock %}
+
+{% block content %}
+<h1>Supprimer cet achat en espèces ?</h1>
+<div class="form-card">
+    <p>{{ object.date|date:"d/m/Y" }} — {{ object.fournisseur }} — {{ object.intitule }} — {{ object.montant|floatformat:2 }} €</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-red">Confirmer la suppression</button>
+        <a href="{% url 'achats_especes' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Tableau de bord - ComptaSimpleAssociation{% endblock %}
+
+{% block content %}
+<h1>Tableau de bord</h1>
+{% if factures_especes_compte_indetermine %}
+<div class="card">Le compte de caisse de certaines factures payées en espèces ne peut pas être déterminé automatiquement (aucun compte ou plusieurs comptes bancaires enregistrés). Pour éviter une attribution erronée, liez-les à un achat en espèces associé au bon compte.</div>
+{% endif %}
+
+{% for c in comptes_bancaires %}
+<div class="card">
+    <h2>Compte bancaire{% if c.plusieurs %} « {{ c.nom }} »{% endif %} — {{ c.annee }}</h2>
+    <div class="stats" style="margin: 15px 0 0;">
+        <div class="card" style="box-shadow: none; border: 1px solid #eee;">
+            <h3>Solde d'ouverture</h3>
+            <div class="amount">{{ c.premier.solde_initial|floatformat:2 }} €</div>
+            <small>au {{ c.premier.date_solde_initial|date:"d/m/Y" }}</small>
+        </div>
+        <div class="card" style="box-shadow: none; border: 1px solid #eee;">
+            <h3>+ Encaissements {{ c.annee }}</h3>
+            <div class="amount green">{{ c.encaissements|floatformat:2 }} €</div>
+            {% if c.encaissements_especes %}<small>dont recettes en espèces : {{ c.encaissements_especes|floatformat:2 }} €</small>{% endif %}
+            {% if c.cotisations %}<br><small>dont adhésions : {{ c.cotisations|floatformat:2 }} €</small>{% endif %}
+        </div>
+        <div class="card" style="box-shadow: none; border: 1px solid #eee;">
+            <h3>− Dépenses {{ c.annee }}</h3>
+            <div class="amount red">{{ c.depenses|floatformat:2 }} €</div>
+            {% if c.depenses_caisse %}<small>dont dépenses de caisse : {{ c.depenses_caisse|floatformat:2 }} €</small>{% endif %}
+        </div>
+        <div class="card" style="box-shadow: none; border: 1px solid #eee;">
+            <h3>Variation de caisse</h3>
+            <div class="amount {% if c.variation_caisse < 0 %}red{% else %}green{% endif %}">{{ c.variation_caisse|floatformat:2 }} €</div>
+        </div>
+        <div class="card" style="box-shadow: none; border: 1px solid #eee;">
+            <h3>Résultat</h3>
+            <div class="amount {% if c.resultat < 0 %}red{% else %}green{% endif %}">{{ c.resultat|floatformat:2 }} €</div>
+        </div>
+        <div class="card" style="box-shadow: none; border: 1px solid #eee;">
+            <h3>= Solde au {{ c.dernier.date_fin|date:"d/m/Y" }}</h3>
+            <div class="amount">{{ c.dernier.solde_final|floatformat:2 }} €</div>
+            <small>Relevé n° {{ c.dernier.numero }}</small>
+        </div>
+    </div>
+    {% include 'compta/graphique_bilan.html' with svg_bilan=c.svg_bilan %}
+    {% include 'compta/graphique_repartition.html' with svg_repartition=c.svg_repartition annee=c.annee %}
+</div>
+{% empty %}
+<div class="card">
+    <p>Aucun relevé bancaire importé. <a href="{% url 'importer_releve' %}">Importer un relevé (PDF)</a> pour voir le solde, les encaissements et les dépenses de la banque.</p>
+</div>
+{% endfor %}
+
+{% if total_factures_impayees %}
+<p class="badge bg-warning">Factures non payées (hors trésorerie) : {{ total_factures_impayees|floatformat:2 }} €</p>
+{% endif %}
+{% endblock %}

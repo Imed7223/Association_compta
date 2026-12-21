@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block title %}Importer un relevé bancaire{% endblock %}
+
+{% block content %}
+<h2>Importer des relevés bancaires</h2>
+<div class="form-card">
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <datalist id="comptes-existants">{% for c in comptes %}<option value="{{ c }}">{% endfor %}</datalist>
+        <button type="submit" class="btn btn-green">Importer</button>
+        <a href="{% url 'releves' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

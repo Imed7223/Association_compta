@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block title %}Cotisation d'adhérent{% endblock %}
+
+{% block content %}
+<h1>{% if cotisationadherent %}Modifier{% else %}Ajouter{% endif %} une cotisation</h1>
+<div class="form-card">
+    <p>Cette saisie concerne les cotisations reçues en espèces. Les paiements par banque doivent être classés depuis l’opération importée (intitulé « Cotisation » ou « Adhésion ») pour ne pas les compter deux fois.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-green">Enregistrer la cotisation</button>
+        <a href="{% url 'cotisations_adherents' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+
+{% block title %}Ajouter une dépense{% endblock %}
+
+{% block content %}
+<h2>Ajouter une dépense</h2>
+<div class="form-card">
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-green">Enregistrer la dépense</button>
+        <a href="{% url 'dashboard' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

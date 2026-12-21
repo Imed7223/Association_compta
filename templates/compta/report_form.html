@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block title %}Report à nouveau{% endblock %}
+
+{% block content %}
+<h2>Report à nouveau (dons antérieurs)</h2>
+<p>Total des dons reçus avant la période suivie dans ce logiciel. Il est ajouté à la trésorerie.</p>
+<div class="form-card">
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-green">Enregistrer</button>
+        <a href="{% url 'dashboard' %}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}

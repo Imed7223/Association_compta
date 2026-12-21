@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block title %}Validation définitive{% endblock %}
+
+{% block content %}
+<h1>Confirmer la validation définitive</h1>
+<div class="form-card">
+    <p>Cette opération restera incluse dans les bilans, comme actuellement. Après validation, elle sera verrouillée et ne pourra plus être modifiée ni supprimée.</p>
+    <p><strong>Date :</strong> {{ object.date|date:"d/m/Y" }} · <strong>Compte :</strong> {{ object.compte }} · <strong>Montant :</strong> {{ object.montant|floatformat:2 }} €</p>
+    {% if object.adherent %}<p><strong>Adhérent :</strong> {{ object.adherent }}</p>{% endif %}
+    {% if object.beneficiaire %}<p><strong>Bénéficiaire :</strong> {{ object.beneficiaire }}</p>{% endif %}
+    {% if object.fournisseur %}<p><strong>Fournisseur :</strong> {{ object.fournisseur }}</p>{% endif %}
+    {% if object.intitule %}<p><strong>Nature de l'achat :</strong> {{ object.intitule }}</p>{% endif %}
+    {% if object.type_aide %}<p><strong>Nature :</strong> {{ object.get_type_aide_display }}</p>{% endif %}
+    {% if object.note %}<p><strong>Note :</strong> {{ object.note }}</p>{% endif %}
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-green">Confirmer la validation définitive</button>
+        <a href="{{ cancel_url }}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}
