@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.git/
+.venv/
+venv/
+.env
+*.dump
+media/
+staticfiles/
+.django_secret_key
