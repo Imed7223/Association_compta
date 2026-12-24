@@ -14,6 +14,13 @@
     </div>
 </div>
 
+<form method="get" class="card" style="display: flex; align-items: center; gap: 10px;">
+    <label for="annee">Année :</label>
+    <select id="annee" name="annee" onchange="this.form.submit()">
+        {% for a in annees %}<option value="{{ a }}" {% if a == annee %}selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select>
+</form>
+
 <div class="card">
     <table>
         <thead>
@@ -35,7 +42,7 @@
                 </td>
             </tr>
             {% empty %}
-            <tr><td colspan="8" style="text-align: center;">Aucun relevé importé.</td></tr>
+            <tr><td colspan="8" style="text-align: center;">Aucun relevé importé pour {{ annee }}.</td></tr>
             {% endfor %}
         </tbody>
     </table>
