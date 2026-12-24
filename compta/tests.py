@@ -1039,3 +1039,85 @@ class ReleveImportBatchTests(TestCase):
         releve.refresh_from_db()
         self.assertEqual(releve.compte, "Caisse d'Epargne")
 
+
+class ExerciceComptableTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='exercice-test', password='password')
+        self.client.login(username='exercice-test', password='password')
+
+    def creer_releve(self, numero, date_fin, ouverture, solde_initial, solde_final):
+        return ReleveBancaire.objects.create(
+            user=self.user, numero=numero, date_fin=date_fin, date_ouverture=ouverture,
+            compte="Caisse d'Epargne", solde_initial=Decimal(solde_initial),
+            solde_final=Decimal(solde_final), fichier=f'releves/{date_fin}.pdf',
+        )
+
+    def test_bilan_2027_carries_forward_2026_closing_balance(self):
+        releve_2026 = self.creer_releve(12, '2026-12-31', '2026-11-30', '90.00', '100.00')
+        OperationBancaire.objects.create(
+            releve=releve_2026, date_operation='2026-12-15', date_valeur='2026-12-15',
+            libelle='PAIEMENT', detail='', montant=Decimal('-50.00'),
+            type_op='CARTE', intitule='Dépense 2026',
+        )
+        releve_2027 = self.creer_releve(1, '2027-01-31', '2026-12-31', '100.00', '125.00')
+        OperationBancaire.objects.create(
+            releve=releve_2027, date_operation='2027-01-10', date_valeur='2027-01-10',
+            libelle='VIREMENT RECU', detail='', montant=Decimal('25.00'),
+            type_op='VIREMENT_RECU', intitule='Cotisation',
+        )
+
+        response = self.client.get(reverse('bilan_banque'), {'annee': 2027})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2027)
+        self.assertIn(2027, response.context['annees'])
+        self.assertEqual(response.context['ouverture_tous'], Decimal('100.00'))
+        self.assertEqual(response.context['cloture_banque_tous'], Decimal('125.00'))
+        self.assertEqual(response.context['resultat_tous'], Decimal('25.00'))
+        self.assertEqual(response.context['total_credits'], Decimal('25.00'))
+        self.assertEqual(response.context['total_debits'], Decimal('0.00'))
+        self.assertEqual(response.context['nombre_mois_releves'], 2)
+
+    def test_statement_list_is_filtered_by_selected_year(self):
+        self.creer_releve(12, '2026-12-31', '2026-11-30', '90.00', '100.00')
+        self.creer_releve(1, '2027-01-31', '2026-12-31', '100.00', '125.00')
+
+        response = self.client.get(reverse('releves'), {'annee': 2026})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2026)
+        self.assertEqual(list(response.context['object_list'].values_list('date_fin', flat=True)),
+                         [date(2026, 12, 31)])
+
+    def test_year_is_selectable_from_statement_even_without_operations(self):
+        self.creer_releve(1, '2027-01-31', '2026-12-31', '100.00', '100.00')
+
+        response = self.client.get(reverse('encaissements'), {'annee': 2027})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2027)
+        self.assertIn(2027, response.context['annees'])
+
+    def test_invoice_list_is_filtered_by_selected_year(self):
+        for year in (2026, 2027):
+            FactureAchat.objects.create(
+                user=self.user, beneficiaire=f'Fournisseur {year}',
+                date_facture=date(year, 2, 1), montant_ttc=Decimal('20.00'),
+                fichier=f'factures/facture-{year}.pdf',
+            )
+
+        response = self.client.get(reverse('factures'), {'annee': 2026})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2026)
+        self.assertEqual(
+            [ligne['facture'].date_facture.year for ligne in response.context['lignes']],
+            [2026],
+        )
+        response_2027 = self.client.get(reverse('factures'), {'annee': 2027})
+        self.assertEqual(response_2027.context['annee'], 2027)
+        self.assertEqual(
+            [ligne['facture'].date_facture.year for ligne in response_2027.context['lignes']],
+            [2027],
+        )
+

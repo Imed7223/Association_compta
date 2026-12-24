@@ -13,6 +13,13 @@
 </div>
 <p>Chaque pièce est liée à l'opération qui la justifie. Le rapprochement automatique propose les opérations de même montant, à moins de 15 jours avant ou 60 jours après la date de la pièce.</p>
 
+<form method="get" class="card" style="display: flex; align-items: center; gap: 10px;">
+    <label for="annee">Année :</label>
+    <select id="annee" name="annee" onchange="this.form.submit()">
+        {% for a in annees %}<option value="{{ a }}" {% if a == annee %}selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select>
+</form>
+
 <div class="card">
     <table>
         <thead><tr><th>Date</th><th>Type</th><th>Tiers</th><th>Réf.</th><th>Nature</th><th>Montant</th><th>Mode de paiement</th><th>Rapprochement</th><th></th></tr></thead>
@@ -54,14 +61,14 @@
             </tr>
             {% endwith %}
             {% empty %}
-            <tr><td colspan="9" style="text-align: center;">Aucune pièce enregistrée.</td></tr>
+            <tr><td colspan="9" style="text-align: center;">Aucune pièce enregistrée pour {{ annee }}.</td></tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 
 <div class="card">
-    <h2>Opérations bancaires sans justificatif ({{ operations_sans_piece|length }})</h2>
+    <h2>Opérations bancaires sans justificatif en {{ annee }} ({{ operations_sans_piece|length }})</h2>
     <p>Les frais bancaires, agios, retraits et dépôts d'espèces n'ont pas besoin de facture et sont exclus.</p>
     <table>
         <thead><tr><th>Date</th><th>Libellé</th><th>Intitulé</th><th>Montant</th></tr></thead>

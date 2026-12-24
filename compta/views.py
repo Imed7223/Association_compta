@@ -314,6 +314,21 @@ def liste_comptes(user):
     return noms
 
 
+def _selection_annee(request, annees_donnees):
+    annee_courante = date.today().year
+    debut = min(annees_donnees | {annee_courante})
+    fin = max(annees_donnees | {annee_courante + 1})
+    annees = list(range(fin, debut - 1, -1))
+    annee_defaut = max(annees_donnees, default=annee_courante)
+    try:
+        annee = int(request.GET.get('annee'))
+    except (TypeError, ValueError):
+        annee = annee_defaut
+    if annee not in annees:
+        annee = annee_defaut
+    return annees, annee
+
+
 def _factures_especes_sans_rapprochement(user):
     return FactureAchat.objects.filter(
         user=user, payee=True, mode_paiement='ESPECES',
@@ -340,8 +355,24 @@ def _factures_especes_compte_indetermine(user, annee=None):
 class ReleveListView(LoginRequiredMixin, ListView):
     template_name = 'compta/releve_list.html'
 
+    def _selection_annee(self):
+        annees_donnees = {
+            d.year for d in ReleveBancaire.objects.filter(
+                user=self.request.user,
+            ).dates('date_fin', 'year')
+        }
+        self.annees, self.annee = _selection_annee(self.request, annees_donnees)
+
     def get_queryset(self):
-        return ReleveBancaire.objects.filter(user=self.request.user)
+        self._selection_annee()
+        return ReleveBancaire.objects.filter(
+            user=self.request.user, date_fin__year=self.annee,
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update({'annees': self.annees, 'annee': self.annee})
+        return context
 
 
 class ReleveImportView(LoginRequiredMixin, FormView):
@@ -548,13 +579,15 @@ class AnneeMixin:
             compte = comptes[0] if comptes else ''
         self.compte = compte
         base = OperationBancaire.objects.filter(releve__user=self.request.user, releve__compte=compte)
-        annees = [d.year for d in base.dates('date_operation', 'year', order='DESC')]
-        try:
-            annee = int(self.request.GET.get('annee'))
-        except (TypeError, ValueError):
-            annee = None
-        if annee not in annees:
-            annee = annees[0] if annees else date.today().year
+        annees_donnees = {
+            d.year for d in base.dates('date_operation', 'year')
+        }
+        annees_donnees.update(
+            d.year for d in ReleveBancaire.objects.filter(
+                user=self.request.user, compte=compte,
+            ).dates('date_fin', 'year')
+        )
+        annees, annee = _selection_annee(self.request, annees_donnees)
         self.annee = annee
         self.operations_annee = base.filter(date_operation__year=annee)
         return {'annee': annee, 'annees': annees, 'compte': compte, 'comptes': comptes}
@@ -1643,14 +1676,28 @@ class FactureListView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
+        annees_donnees = {
+            d.year for d in FactureAchat.objects.filter(
+                user=user,
+            ).dates('date_facture', 'year')
+        }
+        annees_donnees.update(
+            d.year for d in OperationBancaire.objects.filter(
+                releve__user=user,
+            ).dates('date_operation', 'year')
+        )
+        annees, annee = _selection_annee(self.request, annees_donnees)
         factures = (FactureAchat.objects.filter(user=user).order_by('-date_facture')
+                    .filter(date_facture__year=annee)
                     .select_related('operation', 'achat_espece', 'encaissement'))
         context['lignes'] = [{'facture': f, 'candidats': [] if f.rapprochee else candidats(f)}
                              for f in factures]
         context['operations_sans_piece'] = (
             OperationBancaire.objects.filter(releve__user=user, factures__isnull=True)
             .exclude(type_op__in=('FRAIS', 'AGIOS', 'RETRAIT_ESPECES', 'DEPOT_ESPECES'))
+            .filter(date_operation__year=annee)
             .select_related('releve').order_by('-date_operation'))
+        context.update({'annees': annees, 'annee': annee})
         return context
 
 
