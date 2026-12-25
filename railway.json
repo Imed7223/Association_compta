@@ -1,9 +1,11 @@
+
 {
   "build": {
-    "builder": "NIXPACKS"
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "Dockerfile"
   },
   "deploy": {
-    "startCommand": "python3 manage.py migrate && python3 manage.py create_admin && python3 manage.py collectstatic --noinput && gunicorn core.wsgi:application --bind 0.0.0.0:$PORT",
+    "startCommand": "sh -c 'python manage.py migrate && python manage.py collectstatic --noinput && gunicorn core.wsgi:application --bind 0.0.0.0:${PORT:-8000}'",
     "restartPolicyType": "ON_FAILURE"
   }
 }
