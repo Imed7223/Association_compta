@@ -7,3 +7,5 @@
 !compta/**
 !templates
 !templates/**
+!.nixpacks
+!.nixpacks/**
