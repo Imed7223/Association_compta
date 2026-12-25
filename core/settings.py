@@ -86,12 +86,9 @@ WSGI_APPLICATION = 'core.wsgi.application'
 
 
 # Base de données
-# Attention : la variable d'environnement DATABASE_URL, si elle existe,
-# est prioritaire sur la valeur par défaut ci-dessous.
-database_url = os.environ.get(
-    'DATABASE_URL',
-    'postgresql://postgres:Imed7223@localhost:5432/ibnbadis?sslmode=prefer',
-)
+database_url = os.environ.get('DATABASE_URL')
+if not database_url:
+    raise ImproperlyConfigured('La variable d’environnement DATABASE_URL doit être définie.')
 
 parsed_database_url = urlsplit(database_url)
 if parsed_database_url.scheme not in ('postgres', 'postgresql'):
