@@ -18,3 +18,11 @@ build/
 dist/
 .vscode/
 *.log
+
+.env
+.env.*
+*.dump
+.django_secret_key
+media/
+staticfiles/
+__pycache__/
