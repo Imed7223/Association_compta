@@ -6,8 +6,11 @@ utilise pour les donnees; les justificatifs sont conserves dans le dossier
 
 ## Installation locale
 
-1. Installer Python 3.11 et PostgreSQL.
-2. Creer une base PostgreSQL vide.
+1. Installer Python 3.11 et Docker Desktop.
+2. Dans le fichier `.env` a la racine du projet, definir `POSTGRES_PASSWORD`.
+   Ce fichier est ignore par Git. Django utilise cette valeur pour se connecter
+   a PostgreSQL local dans Docker. Pour une autre base, definir plutot
+   `DATABASE_URL` dans `.env`.
 3. Creer puis activer l'environnement Python et installer les dependances :
 
    ```powershell
@@ -16,17 +19,17 @@ utilise pour les donnees; les justificatifs sont conserves dans le dossier
    python -m pip install -r requirements.txt
    ```
 
-4. Configurer `DATABASE_URL` dans les variables d'environnement Windows :
-
-   ```text
-   postgresql://<utilisateur>:<mot_de_passe>@localhost:5432/<nom_base>?sslmode=prefer
-   ```
-
-   Ne placez pas cette URL dans le code ou dans Git.
-5. Lancer l'application :
+4. Demarrer PostgreSQL local :
 
    ```powershell
-   python desktop_launcher.py
+   docker compose up -d db
+   ```
+
+5. Lancer les migrations et le serveur :
+
+   ```powershell
+   python manage.py migrate
+   python manage.py runserver
    ```
 
 ## Transfert depuis SQLite

@@ -4,6 +4,7 @@
 
 {% block content %}
 <h1>Tableau de bord</h1>
+{% include 'compta/_annee.html' %}
 {% if factures_especes_compte_indetermine %}
 <div class="card">Le compte de caisse de certaines factures payées en espèces ne peut pas être déterminé automatiquement (aucun compte ou plusieurs comptes bancaires enregistrés). Pour éviter une attribution erronée, liez-les à un achat en espèces associé au bon compte.</div>
 {% endif %}
@@ -47,7 +48,7 @@
 </div>
 {% empty %}
 <div class="card">
-    <p>Aucun relevé bancaire importé. <a href="{% url 'importer_releve' %}">Importer un relevé (PDF)</a> pour voir le solde, les encaissements et les dépenses de la banque.</p>
+    <p>Aucun relevé bancaire pour {{ annee }}. <a href="{% url 'importer_releve' %}">Importer un relevé (PDF)</a> pour voir le solde, les encaissements et les dépenses de la banque.</p>
 </div>
 {% endfor %}
 

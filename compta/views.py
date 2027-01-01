@@ -62,9 +62,16 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         user = self.request.user
         zero = Decimal('0.00')
 
-        factures = FactureAchat.objects.filter(user=user).order_by('-date_facture')
-        depenses = Depense.objects.filter(user=user).order_by('-date')
-        dons = Don.objects.filter(user=user).order_by('-date')
+        annees_donnees = _annees_utilisateur(user)
+        annees, annee = _selection_annee(self.request, annees_donnees)
+
+        factures = FactureAchat.objects.filter(
+            user=user, date_facture__year=annee,
+        ).order_by('-date_facture')
+        depenses = Depense.objects.filter(
+            user=user, date__year=annee,
+        ).order_by('-date')
+        dons = Don.objects.filter(user=user, date__year=annee).order_by('-date')
 
         # Seules les factures d'achat payées sortent de la trésorerie
         total_factures = (
@@ -83,10 +90,13 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         comptes_bancaires = []
         comptes_utilisateur = liste_comptes(user)
         for nom in comptes_utilisateur:
-            releves = ReleveBancaire.objects.filter(user=user, compte=nom)
+            releves = ReleveBancaire.objects.filter(
+                user=user, compte=nom, date_fin__year=annee,
+            )
             dernier = releves.first()
-            annee = dernier.date_fin.year
-            premier = releves.filter(date_fin__year=annee).order_by('date_fin').first()
+            if not dernier:
+                continue
+            premier = releves.order_by('date_fin').first()
             encaissements = depenses_banque = cotisations_bancaires = zero
             depots_especes = zero
             depenses_par_intitule = defaultdict(lambda: zero)
@@ -186,8 +196,10 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             'total_depenses': total_depenses,
             'total_dons': total_dons,
             'report_anterieur': report_anterieur,
+            'annees': annees,
+            'annee': annee,
             'factures_especes_compte_indetermine': (
-                _factures_especes_compte_indetermine(user)
+                _factures_especes_compte_indetermine(user, annee)
             ),
             'tresorerie': report_anterieur + total_dons - total_factures - total_depenses,
         })
@@ -316,7 +328,7 @@ def liste_comptes(user):
 
 def _selection_annee(request, annees_donnees):
     annee_courante = date.today().year
-    debut = min(annees_donnees | {annee_courante})
+    debut = min(annees_donnees | {annee_courante - 1})
     fin = max(annees_donnees | {annee_courante + 1})
     annees = list(range(fin, debut - 1, -1))
     annee_defaut = max(annees_donnees, default=annee_courante)
@@ -327,6 +339,28 @@ def _selection_annee(request, annees_donnees):
     if annee not in annees:
         annee = annee_defaut
     return annees, annee
+
+
+def _annees_donnees(*sources):
+    return {
+        valeur.year
+        for queryset, champ in sources
+        for valeur in queryset.dates(champ, 'year')
+    }
+
+
+def _annees_utilisateur(user):
+    return _annees_donnees(
+        (FactureAchat.objects.filter(user=user), 'date_facture'),
+        (Depense.objects.filter(user=user), 'date'),
+        (Don.objects.filter(user=user), 'date'),
+        (ReleveBancaire.objects.filter(user=user), 'date_fin'),
+        (OperationBancaire.objects.filter(releve__user=user), 'date_operation'),
+        (EncaissementEspeces.objects.filter(user=user), 'date'),
+        (AchatEspece.objects.filter(user=user), 'date'),
+        (AideFinanciere.objects.filter(user=user), 'date'),
+        (CotisationAdherent.objects.filter(user=user), 'date'),
+    )
 
 
 def _factures_especes_sans_rapprochement(user):
@@ -356,12 +390,9 @@ class ReleveListView(LoginRequiredMixin, ListView):
     template_name = 'compta/releve_list.html'
 
     def _selection_annee(self):
-        annees_donnees = {
-            d.year for d in ReleveBancaire.objects.filter(
-                user=self.request.user,
-            ).dates('date_fin', 'year')
-        }
-        self.annees, self.annee = _selection_annee(self.request, annees_donnees)
+        self.annees, self.annee = _selection_annee(
+            self.request, _annees_utilisateur(self.request.user),
+        )
 
     def get_queryset(self):
         self._selection_annee()
@@ -579,15 +610,9 @@ class AnneeMixin:
             compte = comptes[0] if comptes else ''
         self.compte = compte
         base = OperationBancaire.objects.filter(releve__user=self.request.user, releve__compte=compte)
-        annees_donnees = {
-            d.year for d in base.dates('date_operation', 'year')
-        }
-        annees_donnees.update(
-            d.year for d in ReleveBancaire.objects.filter(
-                user=self.request.user, compte=compte,
-            ).dates('date_fin', 'year')
+        annees, annee = _selection_annee(
+            self.request, _annees_utilisateur(self.request.user),
         )
-        annees, annee = _selection_annee(self.request, annees_donnees)
         self.annee = annee
         self.operations_annee = base.filter(date_operation__year=annee)
         return {'annee': annee, 'annees': annees, 'compte': compte, 'comptes': comptes}
@@ -1389,12 +1414,17 @@ class EspecesListView(LoginRequiredMixin, ListView):
     template_name = 'compta/especes_list.html'
 
     def get_queryset(self):
-        return EncaissementEspeces.objects.filter(user=self.request.user)
+        queryset = EncaissementEspeces.objects.filter(user=self.request.user)
+        self.annees, self.annee = _selection_annee(
+            self.request, _annees_utilisateur(self.request.user),
+        )
+        return queryset.filter(date__year=self.annee)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['total'] = sum((e.montant for e in context['object_list']), D('0'))
         context['active_tab'] = 'encaissements'
+        context.update({'annees': self.annees, 'annee': self.annee})
         return context
 
 
@@ -1402,19 +1432,25 @@ class AchatEspecesListView(LoginRequiredMixin, ListView):
     template_name = 'compta/especes_list.html'
 
     def get_queryset(self):
-        return AchatEspece.objects.filter(user=self.request.user).prefetch_related('factures')
+        queryset = AchatEspece.objects.filter(user=self.request.user).prefetch_related('factures')
+        self.annees, self.annee = _selection_annee(
+            self.request, _annees_utilisateur(self.request.user),
+        )
+        return queryset.filter(date__year=self.annee)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['total'] = sum((achat.montant for achat in context['object_list']), D('0'))
         factures_especes = list(
-            _factures_especes_sans_rapprochement(self.request.user).order_by('-date_facture')
+            _factures_especes_sans_rapprochement(self.request.user)
+            .filter(date_facture__year=self.annee).order_by('-date_facture')
         )
         context['factures_especes'] = factures_especes
         context['total_factures_especes'] = sum(
             (facture.montant_ttc for facture in factures_especes), D('0'),
         )
         context['active_tab'] = 'achats'
+        context.update({'annees': self.annees, 'annee': self.annee})
         return context
 
 
@@ -1502,11 +1538,16 @@ class AidesFinancieresListView(LoginRequiredMixin, ListView):
     template_name = 'compta/aides_financieres_list.html'
 
     def get_queryset(self):
-        return AideFinanciere.objects.filter(user=self.request.user)
+        queryset = AideFinanciere.objects.filter(user=self.request.user)
+        self.annees, self.annee = _selection_annee(
+            self.request, _annees_utilisateur(self.request.user),
+        )
+        return queryset.filter(date__year=self.annee)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['total'] = sum((aide.montant for aide in context['object_list']), D('0'))
+        context.update({'annees': self.annees, 'annee': self.annee})
         return context
 
 
@@ -1562,20 +1603,31 @@ class ValiderAideFinanciereView(ValidationDefinitiveView):
 class CotisationsListView(LoginRequiredMixin, ListView):
     template_name = 'compta/cotisations_list.html'
 
-    def get_queryset(self):
-        return CotisationAdherent.objects.filter(user=self.request.user)
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['total'] = sum((cotisation.montant for cotisation in context['object_list']), D('0'))
+    def operations_cotisation(self):
         filtres_cotisation = Q()
         for texte in (
                 'COTISATION', 'ADHESION', 'ADHÉSION', 'ADHERENT', 'ADHÉRENT',
                 'VIR SEPA MR', 'VIR SEPA MME', 'VIR SEPA MLLE'):
             filtres_cotisation |= Q(libelle__icontains=texte) | Q(intitule__icontains=texte)
-        operations_bancaires = OperationBancaire.objects.filter(
+        return OperationBancaire.objects.filter(
             releve__user=self.request.user, montant__gt=0,
-        ).filter(filtres_cotisation).select_related('releve').order_by('-date_operation', '-id')
+        ).filter(filtres_cotisation)
+
+    def get_queryset(self):
+        queryset = CotisationAdherent.objects.filter(user=self.request.user)
+        operations = self.operations_cotisation()
+        self.annees, self.annee = _selection_annee(
+            self.request, _annees_utilisateur(self.request.user),
+        )
+        self.operations_bancaires = operations.filter(
+            date_operation__year=self.annee,
+        ).select_related('releve').order_by('-date_operation', '-id')
+        return queryset.filter(date__year=self.annee)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['total'] = sum((cotisation.montant for cotisation in context['object_list']), D('0'))
+        operations_bancaires = self.operations_bancaires
         total_bancaire = sum(
             (operation.montant for operation in operations_bancaires), D('0'),
         )
@@ -1584,6 +1636,8 @@ class CotisationsListView(LoginRequiredMixin, ListView):
             'total_especes': context['total'],
             'total_bancaire': total_bancaire,
             'total_general': context['total'] + total_bancaire,
+            'annees': self.annees,
+            'annee': self.annee,
         })
         return context
 
@@ -1676,17 +1730,7 @@ class FactureListView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        annees_donnees = {
-            d.year for d in FactureAchat.objects.filter(
-                user=user,
-            ).dates('date_facture', 'year')
-        }
-        annees_donnees.update(
-            d.year for d in OperationBancaire.objects.filter(
-                releve__user=user,
-            ).dates('date_operation', 'year')
-        )
-        annees, annee = _selection_annee(self.request, annees_donnees)
+        annees, annee = _selection_annee(self.request, _annees_utilisateur(user))
         factures = (FactureAchat.objects.filter(user=user).order_by('-date_facture')
                     .filter(date_facture__year=annee)
                     .select_related('operation', 'achat_espece', 'encaissement'))

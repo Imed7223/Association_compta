@@ -8,6 +8,7 @@
     <a href="{% url 'ajouter_aide_financiere' %}" class="btn btn-green">+ Ajouter une aide</a>
 </div>
 <p>Cette page enregistre les paiements en espèces. Les paiements bancaires sont à classer depuis les opérations du relevé. Les brouillons restent inclus dans les bilans; une validation définitive bloque leur modification et leur suppression.</p>
+{% include 'compta/_annee.html' %}
 <div class="card">
     <table>
         <thead><tr><th>Date</th><th>Compte de caisse</th><th>Bénéficiaire</th><th>Nature</th><th>Compte comptable</th><th>Montant</th><th>Justificatif</th><th>État</th><th>Actions</th></tr></thead>

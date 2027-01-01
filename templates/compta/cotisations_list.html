@@ -8,6 +8,7 @@
     <a href="{% url 'ajouter_cotisation' %}" class="btn btn-green">+ Ajouter une cotisation</a>
 </div>
 <p>Les cotisations en espèces sont inscrites au compte 756000 et intégrées au bilan, au journal et aux exports.</p>
+{% include 'compta/_annee.html' %}
 <p><strong>Total des adhésions : {{ total_general|floatformat:2 }} €</strong>
     (espèces : {{ total_especes|floatformat:2 }} € · relevés bancaires : {{ total_bancaire|floatformat:2 }} €)</p>
 <div class="card">

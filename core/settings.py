@@ -7,7 +7,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.utils import get_random_secret_key
@@ -15,6 +15,27 @@ from django.core.management.utils import get_random_secret_key
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 APP_DATA_DIR = Path(os.environ.get('COMPTA_DATA_DIR', BASE_DIR))
+
+
+def _load_local_env():
+    env_file = BASE_DIR / '.env'
+    if not env_file.is_file():
+        return
+
+    for line in env_file.read_text(encoding='utf-8').splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        if key.isidentifier():
+            os.environ.setdefault(key, value)
+
+
+_load_local_env()
 
 
 def _get_secret_key():
@@ -53,6 +74,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'compta',
+    'rest_framework',
+    'rest_framework.authtoken',
 ]
 
 MIDDLEWARE = [
@@ -87,8 +110,15 @@ WSGI_APPLICATION = 'core.wsgi.application'
 
 # Base de données
 database_url = os.environ.get('DATABASE_URL')
+if not database_url and os.environ.get('POSTGRES_PASSWORD'):
+    database_url = (
+        'postgresql://postgres:'
+        f'{quote(os.environ["POSTGRES_PASSWORD"], safe="")}@127.0.0.1:55432/ibnbadis'
+    )
 if not database_url:
-    raise ImproperlyConfigured('La variable d’environnement DATABASE_URL doit être définie.')
+    raise ImproperlyConfigured(
+        'Configurez DATABASE_URL ou POSTGRES_PASSWORD dans le fichier .env.'
+    )
 
 parsed_database_url = urlsplit(database_url)
 if parsed_database_url.scheme not in ('postgres', 'postgresql'):
