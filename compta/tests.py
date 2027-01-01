@@ -1071,6 +1071,9 @@ class ExerciceComptableTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['annee'], 2027)
         self.assertIn(2027, response.context['annees'])
+        self.assertTrue({2026, 2027, 2028}.issubset(response.context['annees']))
+        for annee in (2026, 2027, 2028):
+            self.assertContains(response, f'<option value="{annee}"')
         self.assertEqual(response.context['ouverture_tous'], Decimal('100.00'))
         self.assertEqual(response.context['cloture_banque_tous'], Decimal('125.00'))
         self.assertEqual(response.context['resultat_tous'], Decimal('25.00'))
@@ -1120,4 +1123,140 @@ class ExerciceComptableTests(TestCase):
             [ligne['facture'].date_facture.year for ligne in response_2027.context['lignes']],
             [2027],
         )
+
+    def test_dashboard_uses_the_selected_year_for_bank_data_and_totals(self):
+        releve_2025 = self.creer_releve(12, '2025-12-31', '2025-11-30', '90.00', '100.00')
+        self.creer_releve(12, '2026-12-31', '2026-11-30', '100.00', '120.00')
+        for year, amount in ((2025, '15.00'), (2026, '25.00')):
+            FactureAchat.objects.create(
+                user=self.user, beneficiaire=f'Fournisseur {year}',
+                date_facture=date(year, 2, 1), montant_ttc=Decimal(amount),
+                fichier=f'factures/facture-{year}.pdf',
+            )
+        response = self.client.get(reverse('dashboard'), {'annee': 2025})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2025)
+        self.assertEqual(response.context['total_factures'], Decimal('15.00'))
+        self.assertEqual(response.context['comptes_bancaires'][0]['dernier'], releve_2025)
+        self.assertContains(response, '<select name="annee"')
+        self.assertContains(
+            response,
+            f'href="{reverse("cotisations_adherents")}?annee=2025"',
+        )
+
+    def test_cash_receipts_are_filtered_by_selected_year(self):
+        for year in (2025, 2026):
+            EncaissementEspeces.objects.create(
+                user=self.user, compte="Caisse d'Epargne", date=date(year, 1, 15),
+                montant=Decimal('10.00'), note=f'Collecte {year}',
+            )
+
+        response = self.client.get(reverse('especes'), {'annee': 2026})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2026)
+        self.assertContains(response, '<select name="annee"')
+        self.assertEqual(
+            [entree.date.year for entree in response.context['object_list']],
+            [2026],
+        )
+
+    def test_selected_year_remains_available_on_a_tab_without_data_that_year(self):
+        FactureAchat.objects.create(
+            user=self.user, beneficiaire='Facture 2025',
+            date_facture=date(2025, 2, 1), montant_ttc=Decimal('20.00'),
+            fichier='factures/facture-2025.pdf',
+        )
+        EncaissementEspeces.objects.create(
+            user=self.user, compte="Caisse d'Epargne", date=date(2026, 1, 15),
+            montant=Decimal('10.00'), note='Collecte 2026',
+        )
+
+        response = self.client.get(reverse('especes'), {'annee': 2025})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2025)
+        self.assertEqual(list(response.context['object_list']), [])
+
+    def test_cash_purchases_and_unlinked_cash_invoices_are_filtered_by_year(self):
+        for year in (2025, 2026):
+            AchatEspece.objects.create(
+                user=self.user, compte="Caisse d'Epargne", date=date(year, 2, 1),
+                fournisseur=f'Fournisseur {year}', intitule='Fournitures',
+                montant=Decimal('10.00'),
+            )
+            FactureAchat.objects.create(
+                user=self.user, beneficiaire=f'Facture espèces {year}',
+                date_facture=date(year, 3, 1), montant_ttc=Decimal('20.00'),
+                mode_paiement='ESPECES', fichier=f'factures/especes-{year}.pdf',
+            )
+
+        response = self.client.get(reverse('achats_especes'), {'annee': 2026})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2026)
+        self.assertContains(response, '<select name="annee"')
+        self.assertEqual(
+            [achat.date.year for achat in response.context['object_list']],
+            [2026],
+        )
+        self.assertEqual(
+            [facture.date_facture.year for facture in response.context['factures_especes']],
+            [2026],
+        )
+
+    def test_aids_are_filtered_by_selected_year(self):
+        for year in (2025, 2026):
+            AideFinanciere.objects.create(
+                user=self.user, compte="Caisse d'Epargne", date=date(year, 2, 1),
+                beneficiaire=f'Bénéficiaire {year}', type_aide='AIDE_DIRECTE',
+                montant=Decimal('10.00'),
+            )
+
+        response = self.client.get(reverse('aides_financieres'), {'annee': 2026})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2026)
+        self.assertContains(response, '<select name="annee"')
+        self.assertEqual(
+            [aide.date.year for aide in response.context['object_list']],
+            [2026],
+        )
+        self.assertEqual(response.context['total'], Decimal('10.00'))
+
+    def test_cash_and_bank_dues_are_filtered_by_selected_year(self):
+        releves = {
+            year: self.creer_releve(
+                12, f'{year}-12-31', f'{year}-11-30', '90.00', '100.00',
+            )
+            for year in (2025, 2026)
+        }
+        for year in (2025, 2026):
+            CotisationAdherent.objects.create(
+                user=self.user, compte="Caisse d'Epargne", date=date(year, 2, 1),
+                adherent=f'Adhérent {year}', montant=Decimal('10.00'),
+            )
+            OperationBancaire.objects.create(
+                releve=releves[year], date_operation=date(year, 2, 2),
+                date_valeur=date(year, 2, 2), libelle='VIR SEPA MR TEST',
+                detail='', montant=Decimal('20.00'), type_op='VIREMENT_RECU',
+                intitule=f'Cotisation {year}',
+            )
+
+        response = self.client.get(reverse('cotisations_adherents'), {'annee': 2026})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['annee'], 2026)
+        self.assertContains(response, '<select name="annee"')
+        self.assertEqual(
+            [cotisation.date.year for cotisation in response.context['object_list']],
+            [2026],
+        )
+        self.assertEqual(
+            [operation.date_operation.year
+             for operation in response.context['operations_bancaires']],
+            [2026],
+        )
+        self.assertEqual(response.context['total_general'], Decimal('30.00'))
 

@@ -12,11 +12,12 @@
 <nav class="especes-tabs" role="tablist" aria-label="Gestion des espèces">
     <a role="tab" aria-selected="{% if active_tab == 'encaissements' %}true{% else %}false{% endif %}"
        class="{% if active_tab == 'encaissements' %}active{% endif %}"
-       href="{% url 'especes' %}">Espèces encaissées</a>
+       href="{% url 'especes' %}?annee={{ annee }}">Espèces encaissées</a>
     <a role="tab" aria-selected="{% if active_tab == 'achats' %}true{% else %}false{% endif %}"
        class="{% if active_tab == 'achats' %}active{% endif %}"
-       href="{% url 'achats_especes' %}">Achats en espèces</a>
+       href="{% url 'achats_especes' %}?annee={{ annee }}">Achats en espèces</a>
 </nav>
+{% include 'compta/_annee.html' %}
 
 {% if active_tab == 'achats' %}
 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">

@@ -82,21 +82,21 @@ th { background: #f8f9fa; color: #7f8c8d; }
 
 <nav class="top-nav no-print" aria-label="Navigation principale">
     <div class="top-nav-inner">
-    <a class="brand" href="{% url 'dashboard' %}">
+    <a class="brand" href="{% url 'dashboard' %}{% if annee %}?annee={{ annee }}{% endif %}">
         <strong>Association Musulmane Dauphinoise</strong>
         <small>Mosquée Ibn Badis</small>
     </a>
     {% if user.is_authenticated %}
     <div class="nav-menu">
-        <a href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' %} class="nav-active" aria-current="page"{% endif %}>Tableau de bord</a>
-        <a href="{% url 'releves' %}"{% if request.resolver_match.url_name == 'releves' or request.resolver_match.url_name == 'releve_detail' %} class="nav-active" aria-current="page"{% endif %}>Relevés bancaires</a>
-        <a href="{% url 'encaissements' %}"{% if request.resolver_match.url_name == 'encaissements' %} class="nav-active" aria-current="page"{% endif %}>Encaissements</a>
-        <a href="{% url 'especes' %}"{% if request.resolver_match.url_name == 'especes' or request.resolver_match.url_name == 'ajouter_especes' or request.resolver_match.url_name == 'modifier_especes' %} class="nav-active" aria-current="page"{% endif %}>Espèces</a>
-        <a href="{% url 'depenses_banque' %}"{% if request.resolver_match.url_name == 'depenses_banque' %} class="nav-active" aria-current="page"{% endif %}>Dépenses</a>
-        <a href="{% url 'aides_financieres' %}"{% if request.resolver_match.url_name == 'aides_financieres' or request.resolver_match.url_name == 'ajouter_aide_financiere' %} class="nav-active" aria-current="page"{% endif %}>Aides versées</a>
-        <a href="{% url 'cotisations_adherents' %}"{% if request.resolver_match.url_name == 'cotisations_adherents' or request.resolver_match.url_name == 'ajouter_cotisation' or request.resolver_match.url_name == 'modifier_cotisation' or request.resolver_match.url_name == 'supprimer_cotisation' %} class="nav-active" aria-current="page"{% endif %}>Adhésions</a>
-        <a href="{% url 'factures' %}"{% if request.resolver_match.url_name == 'factures' %} class="nav-active" aria-current="page"{% endif %}>Factures</a>
-        <a href="{% url 'bilan_banque' %}"{% if request.resolver_match.url_name == 'bilan_banque' %} class="nav-active" aria-current="page"{% endif %}>Bilans</a>
+        <a href="{% url 'dashboard' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'dashboard' %} class="nav-active" aria-current="page"{% endif %}>Tableau de bord</a>
+        <a href="{% url 'releves' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'releves' or request.resolver_match.url_name == 'releve_detail' %} class="nav-active" aria-current="page"{% endif %}>Relevés bancaires</a>
+        <a href="{% url 'encaissements' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'encaissements' %} class="nav-active" aria-current="page"{% endif %}>Encaissements</a>
+        <a href="{% url 'especes' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'especes' or request.resolver_match.url_name == 'ajouter_especes' or request.resolver_match.url_name == 'modifier_especes' %} class="nav-active" aria-current="page"{% endif %}>Espèces</a>
+        <a href="{% url 'depenses_banque' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'depenses_banque' %} class="nav-active" aria-current="page"{% endif %}>Dépenses</a>
+        <a href="{% url 'aides_financieres' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'aides_financieres' or request.resolver_match.url_name == 'ajouter_aide_financiere' %} class="nav-active" aria-current="page"{% endif %}>Aides versées</a>
+        <a href="{% url 'cotisations_adherents' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'cotisations_adherents' or request.resolver_match.url_name == 'ajouter_cotisation' or request.resolver_match.url_name == 'modifier_cotisation' or request.resolver_match.url_name == 'supprimer_cotisation' %} class="nav-active" aria-current="page"{% endif %}>Adhésions</a>
+        <a href="{% url 'factures' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'factures' %} class="nav-active" aria-current="page"{% endif %}>Factures</a>
+        <a href="{% url 'bilan_banque' %}{% if annee %}?annee={{ annee }}{% endif %}"{% if request.resolver_match.url_name == 'bilan_banque' %} class="nav-active" aria-current="page"{% endif %}>Bilans</a>
     </div>
     <div class="nav-account">
         <span class="nav-welcome">Bienvenue, <strong>{{ user.username }}</strong></span>
