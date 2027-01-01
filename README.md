@@ -49,3 +49,36 @@ La base SQLite source n'est pas modifiee.
 Ne versionnez jamais `db.sqlite3`, `media`, les cles Django locales ou les
 variables d'environnement contenant des identifiants. Ces exclusions sont
 definies dans `.gitignore`.
+
+## Publication Docker et deploiement Railway
+
+Le workflow `.github/workflows/publish-docker.yml` s'execute apres chaque push
+sur `main`. Il construit l'image pour `linux/amd64`, la publie sur Docker Hub
+avec les tags `latest` et le SHA du commit, puis demande a Railway de
+redeployer le service image.
+
+Configurer les variables et secrets suivants dans **GitHub > Settings >
+Secrets and variables > Actions** :
+
+| Nom | Type | Valeur |
+| --- | --- | --- |
+| `DOCKERHUB_USERNAME` | Variable | `imed7223` |
+| `RAILWAY_SERVICE_ID` | Variable | ID du service Railway dont la source est l'image Docker |
+| `DOCKERHUB_TOKEN` | Secret | Token Docker Hub autorise a pousser des images |
+| `RAILWAY_TOKEN` | Secret | Token Railway du projet/environnement cible |
+
+Dans Railway, configurer le service comme **Docker Image** avec
+`imed7223/ibnbadis_compta-web:latest`. Definir `DJANGO_SETTINGS_MODULE=core.settings_prod`
+et reprendre les variables de production existantes, notamment `DATABASE_URL`
+et `DJANGO_SECRET_KEY`. Si les justificatifs sont conserves sur un volume,
+monter le volume au chemin configure dans `COMPTA_DATA_DIR` (habituellement
+`/data`).
+
+Configurer aussi la commande de demarrage du service :
+
+```sh
+sh -c 'python manage.py migrate && python manage.py collectstatic --noinput && gunicorn core.wsgi:application --bind 0.0.0.0:${PORT:-8000}'
+```
+
+Le workflow ne publie et ne redeploie qu'apres un push sur `main`. Ne jamais
+mettre les tokens dans le depot; les stocker uniquement dans les secrets GitHub.
