@@ -270,6 +270,27 @@ class DonCreateView(UserOwnedCreateView):
     model = Don
     form_class = DonForm
     template_name = 'compta/don_form.html'
+    success_url = reverse_lazy('dons')
+
+
+class DonsListView(LoginRequiredMixin, ListView):
+    template_name = 'compta/dons_list.html'
+
+    def get_queryset(self):
+        queryset = Don.objects.filter(user=self.request.user)
+        self.annees, self.annee = _selection_annee(
+            self.request, _annees_utilisateur(self.request.user),
+        )
+        return queryset.filter(date__year=self.annee).order_by('-date', '-pk')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update({
+            'total': sum((don.montant for don in context['object_list']), D('0')),
+            'annees': self.annees,
+            'annee': self.annee,
+        })
+        return context
 
 
 # ---------------------------------------------------------------

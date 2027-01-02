@@ -304,6 +304,26 @@ class DuplicateReviewTests(TestCase):
         form = DonForm(data=data, user=self.user)
         self.assertTrue(form.is_valid(), form.errors)
 
+    def test_don_tab_lists_donations_for_selected_year(self):
+        self.user.set_password('password')
+        self.user.save()
+        Don.objects.create(
+            user=self.user, donateur='Association amie', montant=Decimal('50.00'),
+            date='2026-01-15', note='Collecte',
+        )
+        Don.objects.create(
+            user=self.user, donateur='Particulier', montant=Decimal('25.00'),
+            date='2025-12-20', note='Don annuel',
+        )
+        self.client.login(username='duplicate-test', password='password')
+
+        response = self.client.get(reverse('dons'), {'annee': 2026})
+
+        self.assertContains(response, '>Dons</a>')
+        self.assertContains(response, 'Association amie')
+        self.assertNotContains(response, 'Particulier')
+        self.assertContains(response, '50,00 €')
+
 
 class BilanEcrituresTests(TestCase):
     def setUp(self):

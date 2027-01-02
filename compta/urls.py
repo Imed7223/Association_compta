@@ -36,6 +36,7 @@ urlpatterns = [
     path('adhesions/ajouter/', views.CotisationCreateView.as_view(), name='ajouter_cotisation'),
     path('adhesions/<int:pk>/modifier/', views.CotisationUpdateView.as_view(), name='modifier_cotisation'),
     path('adhesions/<int:pk>/supprimer/', views.CotisationDeleteView.as_view(), name='supprimer_cotisation'),
+    path('dons/', views.DonsListView.as_view(), name='dons'),
     path('encaissements/', views.EncaissementsView.as_view(), name='encaissements'),
     path('depenses/', views.DepensesBanqueView.as_view(), name='depenses_banque'),
     path('bilan/', views.BilanBanqueView.as_view(), name='bilan_banque'),

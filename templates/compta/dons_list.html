@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}Dons{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h1>Dons</h1>
+    <a href="{% url 'ajouter_don' %}" class="btn btn-green">+ Ajouter un don</a>
+</div>
+<p>Les dons reçus sont enregistrés séparément et intégrés au tableau de bord.</p>
+{% include 'compta/_annee.html' %}
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Donateur</th>
+                <th>Note</th>
+                <th>Montant</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for don in object_list %}
+            <tr>
+                <td>{{ don.date|date:"d/m/Y" }}</td>
+                <td>{{ don.donateur }}</td>
+                <td>{{ don.note|default:"—" }}</td>
+                <td>{{ don.montant|floatformat:2 }} €</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="text-align: center;">Aucun don enregistré pour {{ annee }}.</td></tr>
+            {% endfor %}
+            {% if object_list %}
+            <tr style="font-weight: bold; background: #f8f9fa;">
+                <td colspan="3">Total</td>
+                <td>{{ total|floatformat:2 }} €</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
