@@ -293,6 +293,34 @@ class DonsListView(LoginRequiredMixin, ListView):
         return context
 
 
+class DonOwnedMixin(LoginRequiredMixin):
+    model = Don
+
+    def get_queryset(self):
+        return Don.objects.filter(user=self.request.user)
+
+    def get_success_url(self):
+        return f"{reverse_lazy('dons')}?annee={self.object.date.year}"
+
+
+class DonDetailView(DonOwnedMixin, DetailView):
+    template_name = 'compta/don_detail.html'
+
+
+class DonUpdateView(DonOwnedMixin, UpdateView):
+    form_class = DonForm
+    template_name = 'compta/don_form.html'
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
+
+
+class DonDeleteView(DonOwnedMixin, DeleteView):
+    template_name = 'compta/don_confirm_delete.html'
+
+
 # ---------------------------------------------------------------
 # Consultation / téléchargement d'une facture
 # ---------------------------------------------------------------

@@ -325,6 +325,73 @@ class DuplicateReviewTests(TestCase):
         self.assertContains(response, '50,00 €')
 
 
+class DonActionsTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='don-test')
+        self.other_user = User.objects.create_user(username='autre')
+        self.don = Don.objects.create(
+            user=self.user, donateur='Amina', montant=Decimal('50.00'),
+            date=date(2026, 1, 15), note='Collecte',
+        )
+        self.client.force_login(self.user)
+
+    def test_list_and_detail_show_actions_and_donation(self):
+        response = self.client.get(reverse('dons'), {'annee': 2026})
+        for name in ('detail_don', 'modifier_don', 'supprimer_don'):
+            self.assertContains(response, reverse(name, args=[self.don.pk]))
+        detail = self.client.get(reverse('detail_don', args=[self.don.pk]))
+        for value in ('Amina', '15/01/2026', '50,00', 'Collecte'):
+            self.assertContains(detail, value)
+        self.assertContains(detail, 'aria-current="page">Dons</a>')
+
+    def test_update_donation_and_check_duplicates(self):
+        url = reverse('modifier_don', args=[self.don.pk])
+        self.assertContains(self.client.get(url), 'Modifier un don')
+        data = {
+            'donateur': 'Amina', 'montant': '70.00',
+            'date': '2026-01-15', 'note': 'Modifié',
+        }
+        response = self.client.post(url, data)
+        self.assertRedirects(response, reverse('dons') + '?annee=2026')
+        self.don.refresh_from_db()
+        self.assertEqual(self.don.montant, Decimal('70.00'))
+        self.assertEqual(self.don.note, 'Modifié')
+        Don.objects.create(
+            user=self.user, donateur='Amina', montant=Decimal('90.00'),
+            date=date(2026, 1, 15),
+        )
+        data['montant'] = '90.00'
+        response = self.client.post(url, data)
+        self.assertFormError(
+            response.context['form'], 'confirmer_doublon',
+            "Vérifiez l'enregistrement similaire, puis confirmez pour continuer.",
+        )
+        self.don.refresh_from_db()
+        self.assertEqual(self.don.montant, Decimal('70.00'))
+
+    def test_delete_requires_confirmation(self):
+        url = reverse('supprimer_don', args=[self.don.pk])
+        self.assertContains(self.client.get(url), 'Amina')
+        self.assertTrue(Don.objects.filter(pk=self.don.pk).exists())
+        response = self.client.post(url)
+        self.assertRedirects(response, reverse('dons') + '?annee=2026')
+        self.assertFalse(Don.objects.filter(pk=self.don.pk).exists())
+
+    def test_other_users_cannot_view_modify_or_delete_donation(self):
+        self.client.force_login(self.other_user)
+        for name in ('detail_don', 'modifier_don', 'supprimer_don'):
+            url = reverse(name, args=[self.don.pk])
+            self.assertEqual(self.client.get(url).status_code, 404)
+            if name != 'detail_don':
+                self.assertEqual(self.client.post(url, {}).status_code, 404)
+        self.assertTrue(Don.objects.filter(pk=self.don.pk).exists())
+        self.client.logout()
+        for name in ('detail_don', 'modifier_don', 'supprimer_don'):
+            response = self.client.get(reverse(name, args=[self.don.pk]))
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response.url.startswith(reverse('login')))
+
+
 class BilanEcrituresTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='bilan-test', password='password')

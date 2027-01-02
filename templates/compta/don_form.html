@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
 
-{% block title %}Ajouter un don{% endblock %}
+{% block title %}{% if don %}Modifier{% else %}Ajouter{% endif %} un don{% endblock %}
 
 {% block content %}
-<h2>Ajouter un don</h2>
+<h2>{% if don %}Modifier{% else %}Ajouter{% endif %} un don</h2>
 <div class="form-card">
     <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
         {{ form.as_p }}
         <button type="submit" class="btn btn-green">Enregistrer le don</button>
-        <a href="{% url 'dons' %}{% if annee %}?annee={{ annee }}{% endif %}" class="btn btn-dark">Annuler</a>
+        <a href="{% url 'dons' %}{% if don %}?annee={{ don.date.year }}{% elif annee %}?annee={{ annee }}{% endif %}" class="btn btn-dark">Annuler</a>
     </form>
 </div>
 {% endblock %}

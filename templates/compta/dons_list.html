@@ -18,6 +18,7 @@
                 <th>Donateur</th>
                 <th>Note</th>
                 <th>Montant</th>
+                <th>Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -27,14 +28,20 @@
                 <td>{{ don.donateur }}</td>
                 <td>{{ don.note|default:"—" }}</td>
                 <td>{{ don.montant|floatformat:2 }} €</td>
+                <td>
+                    <a href="{% url 'detail_don' don.pk %}" class="btn btn-blue btn-small">Afficher</a>
+                    <a href="{% url 'modifier_don' don.pk %}" class="btn btn-green btn-small">Modifier</a>
+                    <a href="{% url 'supprimer_don' don.pk %}" class="btn btn-red btn-small">Supprimer</a>
+                </td>
             </tr>
             {% empty %}
-            <tr><td colspan="4" style="text-align: center;">Aucun don enregistré pour {{ annee }}.</td></tr>
+            <tr><td colspan="5" style="text-align: center;">Aucun don enregistré pour {{ annee }}.</td></tr>
             {% endfor %}
             {% if object_list %}
             <tr style="font-weight: bold; background: #f8f9fa;">
                 <td colspan="3">Total</td>
                 <td>{{ total|floatformat:2 }} €</td>
+                <td></td>
             </tr>
             {% endif %}
         </tbody>

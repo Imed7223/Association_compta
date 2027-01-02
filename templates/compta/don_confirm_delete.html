@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+
+{% block title %}Supprimer un don{% endblock %}
+
+{% block content %}
+<h1>Supprimer le don</h1>
+<div class="form-card">
+    <p>Confirmer la suppression du don de {{ don.montant|floatformat:2 }} € versé par {{ don.donateur }} le {{ don.date|date:"d/m/Y" }} ?</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-red">Supprimer</button>
+        <a href="{% url 'dons' %}?annee={{ don.date.year }}" class="btn btn-dark">Annuler</a>
+    </form>
+</div>
+{% endblock %}
