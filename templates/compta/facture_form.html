@@ -17,7 +17,7 @@
     (() => {
         const nature = document.getElementById('id_nature');
         const precision = document.getElementById('id_nature_autre');
-        const lignePrecision = precision?.closest('p');
+        const lignePrecision = precision?.closest('div');
         if (!nature || !lignePrecision) return;
 
         const actualiserPrecision = () => {
