@@ -127,11 +127,28 @@ class Depense(models.Model):
 
 
 class Don(models.Model):
+    SITUATIONS = [
+        ('A_QUALIFIER', 'À qualifier'),
+        ('ESPECES', 'Nouveau don en espèces'),
+        ('BANQUE_ATTENTE', 'Nouveau don bancaire en attente de relevé'),
+        ('EXISTANT', 'Recette déjà enregistrée'),
+    ]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     donateur = models.CharField(max_length=255)
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     date = models.DateField()
     note = models.CharField(max_length=255, blank=True)
+    situation = models.CharField("Comptabilisation", max_length=20, choices=SITUATIONS,
+                                 default='A_QUALIFIER')
+    compte = models.CharField("Compte associé", max_length=100, blank=True)
+    operation = models.OneToOneField('OperationBancaire', null=True, blank=True,
+                                     on_delete=models.SET_NULL, related_name='don_lie')
+    encaissement = models.OneToOneField('EncaissementEspeces', null=True, blank=True,
+                                        on_delete=models.SET_NULL, related_name='don_lie')
+    justificatif = models.FileField(
+        upload_to='justificatifs/dons/', blank=True,
+        validators=[FileExtensionValidator(['pdf', 'jpg', 'jpeg', 'png'])],
+    )
 
 
 class ReportAnterieur(models.Model):

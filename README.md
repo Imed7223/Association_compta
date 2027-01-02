@@ -4,6 +4,19 @@ Application de comptabilite associative construite avec Django. PostgreSQL est
 utilise pour les donnees; les justificatifs sont conserves dans le dossier
 `media`.
 
+## Dons et bilan
+
+Dans l'onglet Dons, qualifiez chaque don : nouveau don en especes,
+don bancaire en attente ou recette deja enregistree. Pour une recette
+existante, selectionnez l'operation bancaire ou l'encaissement en especes
+correspondant (meme montant et exercice) : elle est comptabilisee une seule
+fois. Un don bancaire en attente n'entre dans le bilan qu'apres son
+rapprochement manuel avec le releve importe. Les anciens dons restent a
+qualifier et ne sont pas inclus tant que leur situation n'est pas precisee.
+
+Un justificatif PDF ou image peut etre joint a chaque don puis telecharge
+depuis l'onglet Dons.
+
 ## Installation locale
 
 1. Installer Python 3.11 et Docker Desktop.

@@ -101,13 +101,13 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             depots_especes = zero
             depenses_par_intitule = defaultdict(lambda: zero)
             for o in OperationBancaire.objects.filter(releve__user=user, releve__compte=nom,
-                                                      date_operation__year=annee):
+                                                      date_operation__year=annee).select_related('don_lie'):
                 if o.montant > 0:
                     if o.type_op == 'DEPOT_ESPECES':
                         depots_especes += o.montant
                     else:
                         encaissements += o.montant
-                        if est_cotisation(f'{o.intitule} {o.libelle}'):
+                        if not getattr(o, 'don_lie', None) and est_cotisation(f'{o.intitule} {o.libelle}'):
                             cotisations_bancaires += o.montant
                 else:
                     depenses_banque -= o.montant
@@ -123,6 +123,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             especes_recues = (EncaissementEspeces.objects.filter(
                 user=user, compte=nom, date__year=annee,
             ).aggregate(t=Sum('montant'))['t'] or zero)
+            especes_recues += _dons_especes(user, annee, nom).aggregate(
+                t=Sum('montant'),
+            )['t'] or zero
             achats_especes = AchatEspece.objects.filter(
                 user=user, compte=nom, date__year=annee,
             )
@@ -272,12 +275,17 @@ class DonCreateView(UserOwnedCreateView):
     template_name = 'compta/don_form.html'
     success_url = reverse_lazy('dons')
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['comptes'] = liste_comptes(self.request.user)
+        return kwargs
+
 
 class DonsListView(LoginRequiredMixin, ListView):
     template_name = 'compta/dons_list.html'
 
     def get_queryset(self):
-        queryset = Don.objects.filter(user=self.request.user)
+        queryset = Don.objects.filter(user=self.request.user).select_related('operation', 'encaissement')
         self.annees, self.annee = _selection_annee(
             self.request, _annees_utilisateur(self.request.user),
         )
@@ -314,11 +322,20 @@ class DonUpdateView(DonOwnedMixin, UpdateView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs['user'] = self.request.user
+        kwargs['comptes'] = liste_comptes(self.request.user)
         return kwargs
 
 
 class DonDeleteView(DonOwnedMixin, DeleteView):
     template_name = 'compta/don_confirm_delete.html'
+
+
+@login_required
+def telecharger_justificatif_don(request, pk):
+    don = get_object_or_404(Don, pk=pk, user=request.user)
+    if not don.justificatif:
+        raise Http404("Aucun justificatif n’est associé à ce don.")
+    return FileResponse(don.justificatif.open('rb'), as_attachment=True)
 
 
 # ---------------------------------------------------------------
@@ -410,6 +427,13 @@ def _annees_utilisateur(user):
         (AideFinanciere.objects.filter(user=user), 'date'),
         (CotisationAdherent.objects.filter(user=user), 'date'),
     )
+
+
+def _dons_especes(user, annee, compte=None):
+    dons = Don.objects.filter(user=user, situation='ESPECES', date__year=annee)
+    if compte is not None:
+        dons = dons.filter(compte=compte)
+    return dons
 
 
 def _factures_especes_sans_rapprochement(user):
@@ -683,6 +707,8 @@ class EncaissementsView(LoginRequiredMixin, AnneeMixin, TemplateView):
         for e in EncaissementEspeces.objects.filter(user=self.request.user, compte=self.compte,
                                                     date__year=self.annee):
             tableau['DEPOT_ESPECES'][e.date.month - 1] += e.montant  # espèces saisies à la main
+        for don in _dons_especes(self.request.user, self.annee, self.compte):
+            tableau['DEPOT_ESPECES'][don.date.month - 1] += don.montant
         lignes = [{'libelle': labels[c], 'mois': tableau[c], 'total': sum(tableau[c], D('0'))}
                   for c in TYPES_CREDIT]
         totaux_mois = [sum((tableau[c][i] for c in TYPES_CREDIT), D('0')) for i in range(12)]
@@ -756,6 +782,7 @@ PRODUITS = {
     'DEPOT_ESPECES': "Espèces encaissées hors relevé",
     'DIVERS_CREDIT': 'Autres produits',
     'COTISATION': 'Cotisations et adhésions',
+    'DON': 'Dons reçus',
 }
 
 
@@ -802,6 +829,7 @@ def construire_journal_comptable(ecritures):
         'VIREMENT_RECU': ('754000', 'Ressources associatives'),
         'CARTE_ENCAISSEMENT': ('706000', 'Prestations de services'),
         'DIVERS_CREDIT': ('758000', 'Produits divers de gestion courante'),
+        'DON': ('754000', 'Ressources associatives'),
     }
     lignes = []
     for numero, ecriture in enumerate(ecritures, start=1):
@@ -875,7 +903,7 @@ def construire_journal_comptable(ecritures):
             if type_op == 'DEPOT_ESPECES':
                 compte, intitule = '530000', 'Caisse'
                 compte_contrepartie, intitule_contrepartie = '512000', 'Banque'
-            elif type_op == 'COTISATION' or est_cotisation(libelle):
+            elif type_op == 'COTISATION' or (type_op != 'DON' and est_cotisation(libelle)):
                 compte, intitule = '756000', 'Cotisations des adhérents'
                 compte_contrepartie, intitule_contrepartie = '512000', 'Banque'
             else:
@@ -987,20 +1015,22 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
         types_operation = dict(TYPES)
         ecritures = []
         total_debits = total_credits = zero
-        for o in self.operations_annee:
+        for o in self.operations_annee.select_related('don_lie'):
+            don_lie = getattr(o, 'don_lie', None)
             cotisation_bancaire = o.montant > 0 and est_cotisation(
                 f'{o.intitule} {o.libelle}'
             )
             ecriture = {
                 'date': o.date_operation,
-                'libelle': o.intitule or o.libelle,
-                'detail': o.detail,
+                'libelle': f'Don — {don_lie.donateur}' if don_lie else o.intitule or o.libelle,
+                'detail': o.libelle if don_lie else o.detail,
                 'categorie': (
-                    PRODUITS['COTISATION'] if cotisation_bancaire
+                    PRODUITS['DON'] if don_lie
+                    else PRODUITS['COTISATION'] if cotisation_bancaire
                     else types_operation.get(o.type_op, o.type_op)
                 ),
                 'source': 'Banque',
-                'type_op': 'COTISATION' if cotisation_bancaire else o.type_op,
+                'type_op': 'DON' if don_lie else 'COTISATION' if cotisation_bancaire else o.type_op,
                 'debit': -o.montant if o.montant < 0 else zero,
                 'credit': o.montant if o.montant > 0 else zero,
             }
@@ -1010,7 +1040,7 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
             if o.montant < 0:
                 par_intitule[o.intitule or 'Sans intitulé'] += -o.montant
             elif o.type_op != 'DEPOT_ESPECES':
-                par_type['COTISATION' if cotisation_bancaire else o.type_op] += o.montant
+                par_type['DON' if don_lie else 'COTISATION' if cotisation_bancaire else o.type_op] += o.montant
         aides = AideFinanciere.objects.filter(
             user=self.request.user, compte=self.compte, date__year=self.annee,
         )
@@ -1091,27 +1121,41 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
                          key=lambda c: c['intitule'].casefold())
         encaissements_caisse = EncaissementEspeces.objects.filter(
             user=self.request.user, compte=self.compte, date__year=self.annee,
-        )
+        ).select_related('don_lie')
         especes_recues = encaissements_caisse.aggregate(t=Sum('montant'))['t'] or zero
+        dons_especes = _dons_especes(self.request.user, self.annee, self.compte)
+        total_dons_especes = dons_especes.aggregate(t=Sum('montant'))['t'] or zero
         transferts_vers_banque = self.operations_annee.filter(
             type_op='DEPOT_ESPECES', montant__gt=0,
         ).aggregate(t=Sum('montant'))['t'] or zero
         caisse = (
-            especes_recues + total_cotisations - total_aides
+            especes_recues + total_dons_especes + total_cotisations - total_aides
             - total_achats_especes - total_factures_especes - transferts_vers_banque
         )
         for encaissement in encaissements_caisse:
+            don_lie = getattr(encaissement, 'don_lie', None)
             ecritures.append({
                 'date': encaissement.date,
-                'libelle': encaissement.note or 'Encaissement en espèces',
-                'detail': '',
-                'categorie': 'Encaissement en espèces',
+                'libelle': f'Don — {don_lie.donateur}' if don_lie else encaissement.note or 'Encaissement en espèces',
+                'detail': encaissement.note if don_lie else '',
+                'categorie': PRODUITS['DON'] if don_lie else 'Encaissement en espèces',
                 'source': 'Caisse',
-                'type_op': 'DEPOT_ESPECES',
+                'type_op': 'DON' if don_lie else 'DEPOT_ESPECES',
                 'debit': zero,
                 'credit': encaissement.montant,
             })
             total_credits += encaissement.montant
+            if don_lie:
+                par_type['DON'] += encaissement.montant
+                par_type['DEPOT_ESPECES'] -= encaissement.montant
+        for don in dons_especes:
+            ecritures.append({
+                'date': don.date, 'libelle': f'Don — {don.donateur}',
+                'detail': don.note, 'categorie': PRODUITS['DON'], 'source': 'Caisse',
+                'type_op': 'DON', 'debit': zero, 'credit': don.montant,
+            })
+            total_credits += don.montant
+        par_type['DON'] += total_dons_especes
         ecritures.sort(key=lambda e: e['date'])
         journal_comptable = construire_journal_comptable(ecritures)
         total_journal_debits = sum((ligne['debit'] for ligne in journal_comptable), zero)
@@ -1122,6 +1166,8 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
             produits.append({
                 'libelle': PRODUITS['COTISATION'], 'total': par_type['COTISATION'],
             })
+        if par_type['DON']:
+            produits.append({'libelle': PRODUITS['DON'], 'total': par_type['DON']})
         total_charges = sum((c['total'] for c in charges), zero)
         total_produits = sum(par_type.values(), zero)
         resultat = total_produits - total_charges
@@ -1173,14 +1219,15 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
         def bilan_mensuel(releve, reference=False):
             charges_par_intitule = defaultdict(D)
             produits_par_type = defaultdict(D)
-            for operation in releve.operations.all():
+            for operation in releve.operations.select_related('don_lie'):
                 if operation.montant < 0:
                     charges_par_intitule[operation.intitule or 'Sans intitulé'] += -operation.montant
                 elif operation.type_op == 'DEPOT_ESPECES':
                     continue
                 else:
                     code_produit = (
-                        'COTISATION'
+                        'DON' if getattr(operation, 'don_lie', None)
+                        else 'COTISATION'
                         if est_cotisation(f'{operation.intitule} {operation.libelle}')
                         else operation.type_op
                     )
@@ -1199,11 +1246,19 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
                 charges_par_intitule[facture.nature_affichee] += (
                     facture.montant_ttc
                 )
-            especes_mois = EncaissementEspeces.objects.filter(
+            encaissements_mois = EncaissementEspeces.objects.filter(
                 user=self.request.user, compte=self.compte,
                 date__year=releve.date_fin.year, date__month=releve.date_fin.month,
+            )
+            especes_mois = encaissements_mois.aggregate(t=Sum('montant'))['t'] or zero
+            dons_lies_mois = encaissements_mois.filter(
+                don_lie__isnull=False,
             ).aggregate(t=Sum('montant'))['t'] or zero
-            produits_par_type['DEPOT_ESPECES'] += especes_mois
+            dons_especes_mois = _dons_especes(
+                self.request.user, releve.date_fin.year, self.compte,
+            ).filter(date__month=releve.date_fin.month).aggregate(t=Sum('montant'))['t'] or zero
+            produits_par_type['DEPOT_ESPECES'] += especes_mois - dons_lies_mois
+            produits_par_type['DON'] += dons_lies_mois + dons_especes_mois
             cotisations_mois = CotisationAdherent.objects.filter(
                 user=self.request.user, compte=self.compte,
                 date__year=releve.date_fin.year, date__month=releve.date_fin.month,
@@ -1257,14 +1312,15 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
             releve__in=releves_tous, date_operation__year=self.annee,
         )
         charges_par_intitule_tous, produits_par_type_tous = defaultdict(D), defaultdict(D)
-        for operation in operations_tous:
+        for operation in operations_tous.select_related('don_lie'):
             if operation.montant < 0:
                 charges_par_intitule_tous[operation.intitule or 'Sans intitulé'] += -operation.montant
             elif operation.type_op == 'DEPOT_ESPECES':
                 continue
             else:
                 code_produit = (
-                    'COTISATION' if est_cotisation(
+                    'DON' if getattr(operation, 'don_lie', None)
+                    else 'COTISATION' if est_cotisation(
                         f'{operation.intitule} {operation.libelle}'
                     )
                     else operation.type_op
@@ -1308,15 +1364,22 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
         )
         total_cotisations_tous = cotisations_tous.aggregate(t=Sum('montant'))['t'] or zero
         produits_especes_tous = especes_tous.aggregate(t=Sum('montant'))['t'] or zero
+        dons_lies_tous = especes_tous.filter(
+            don_lie__isnull=False,
+        ).aggregate(t=Sum('montant'))['t'] or zero
+        dons_especes_tous = _dons_especes(
+            self.request.user, self.annee,
+        ).aggregate(t=Sum('montant'))['t'] or zero
         transferts_especes_tous = operations_tous.filter(
             type_op='DEPOT_ESPECES', montant__gt=0,
         ).aggregate(t=Sum('montant'))['t'] or zero
         total_especes_tous = (
-            produits_especes_tous + total_cotisations_tous - total_aides_tous
+            produits_especes_tous + dons_especes_tous + total_cotisations_tous - total_aides_tous
             - total_achats_tous - total_factures_especes_tous - transferts_especes_tous
         )
-        produits_tous += produits_especes_tous + total_cotisations_tous
-        produits_par_type_tous['DEPOT_ESPECES'] += produits_especes_tous
+        produits_tous += produits_especes_tous + dons_especes_tous + total_cotisations_tous
+        produits_par_type_tous['DEPOT_ESPECES'] += produits_especes_tous - dons_lies_tous
+        produits_par_type_tous['DON'] += dons_lies_tous + dons_especes_tous
         produits_par_type_tous['COTISATION'] += total_cotisations_tous
         resultat_tous = produits_tous - charges_tous
         charges_lignes_tous = sorted(
@@ -1326,7 +1389,7 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
         )
         produits_lignes_tous = [
             {'libelle': PRODUITS[code], 'total': produits_par_type_tous[code]}
-            for code in (*TYPES_CREDIT, 'COTISATION') if produits_par_type_tous[code]
+            for code in (*TYPES_CREDIT, 'COTISATION', 'DON') if produits_par_type_tous[code]
         ]
 
         def tranche_tous(libelle, condition):
@@ -1367,6 +1430,12 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
         dernier_tous = releves_tous.order_by('-date_fin').first()
 
         context.update({
+            'dons_en_attente': Don.objects.filter(
+                Q(situation__in=('A_QUALIFIER', 'BANQUE_ATTENTE'))
+                | Q(situation='EXISTANT', operation__isnull=True, encaissement__isnull=True),
+                user=self.request.user, date__year=self.annee,
+            ).count(),
+            'dons_especes_tous': dons_especes_tous,
             'charges': charges, 'total_charges': total_charges,
             'produits': produits, 'total_produits': total_produits,
             'resultat': resultat, 'excedent': resultat >= 0, 'resultat_abs': abs(resultat),
@@ -1659,7 +1728,7 @@ class CotisationsListView(LoginRequiredMixin, ListView):
                 'VIR SEPA MR', 'VIR SEPA MME', 'VIR SEPA MLLE'):
             filtres_cotisation |= Q(libelle__icontains=texte) | Q(intitule__icontains=texte)
         return OperationBancaire.objects.filter(
-            releve__user=self.request.user, montant__gt=0,
+            releve__user=self.request.user, montant__gt=0, don_lie__isnull=True,
         ).filter(filtres_cotisation)
 
     def get_queryset(self):

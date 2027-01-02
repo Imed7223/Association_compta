@@ -54,12 +54,19 @@
     <button onclick="window.print()" class="btn btn-dark">Imprimer / PDF</button>
 </div>
 
+{% if dons_en_attente %}
+<div class="card">{{ dons_en_attente }} don(s) à qualifier ou à rapprocher ne sont pas inclus dans le bilan. <a href="{% url 'dons' %}?annee={{ annee }}">Consulter les dons</a>.</div>
+{% endif %}
+
 {% if factures_especes_compte_indetermine %}
 <div class="card">Le compte de caisse de certaines factures payées en espèces ne peut pas être déterminé automatiquement (aucun compte ou plusieurs comptes bancaires enregistrés). Le bilan général les inclut ; liez-les à un achat en espèces associé au bon compte pour les ventiler.</div>
 {% endif %}
 
 {% if not premier_releve %}
 <div class="card">Aucun relevé importé pour {{ annee }}. <a href="{% url 'importer_releve' %}">Importer des relevés (PDF)</a> pour établir le bilan.</div>
+{% if dons_especes_tous %}
+<div class="card">Dons en espèces enregistrés pour {{ annee }} (tous comptes) : <strong>{{ dons_especes_tous|floatformat:2 }} €</strong>. Le bilan complet nécessite un relevé bancaire.</div>
+{% endif %}
 {% else %}
 <div class="bilan-tabs no-print" role="tablist" aria-label="Sections du bilan">
     <button class="bilan-tab" id="bilan-tab" type="button" role="tab" aria-selected="true"

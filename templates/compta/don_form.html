@@ -5,6 +5,7 @@
 {% block content %}
 <h2>{% if don %}Modifier{% else %}Ajouter{% endif %} un don</h2>
 <div class="form-card">
+    {% if don.justificatif %}<p>Justificatif actuel : <a href="{% url 'justificatif_don' don.pk %}">Télécharger</a>. Choisissez un fichier ci-dessous pour le remplacer.</p>{% endif %}
     <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
         {{ form.as_p }}

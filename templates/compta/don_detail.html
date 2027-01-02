@@ -9,6 +9,11 @@
     <p><strong>Date :</strong> {{ don.date|date:"d/m/Y" }}</p>
     <p><strong>Montant :</strong> {{ don.montant|floatformat:2 }} €</p>
     <p><strong>Note :</strong> {{ don.note|default:"—" }}</p>
+    <p><strong>Comptabilisation :</strong> {{ don.get_situation_display }}{% if don.situation == 'EXISTANT' and not don.operation and not don.encaissement %} — recette supprimée, à rapprocher{% endif %}</p>
+    {% if don.compte %}<p><strong>Compte :</strong> {{ don.compte }}</p>{% endif %}
+    {% if don.operation %}<p><strong>Opération liée :</strong> {{ don.operation }} — {{ don.operation.releve.compte }}</p>{% endif %}
+    {% if don.encaissement %}<p><strong>Encaissement lié :</strong> {{ don.encaissement }} — {{ don.encaissement.compte }}</p>{% endif %}
+    <p><strong>Justificatif :</strong> {% if don.justificatif %}<a href="{% url 'justificatif_don' don.pk %}">Télécharger</a>{% else %}Aucun{% endif %}</p>
     <a href="{% url 'modifier_don' don.pk %}" class="btn btn-green">Modifier</a>
     <a href="{% url 'supprimer_don' don.pk %}" class="btn btn-red">Supprimer</a>
     <a href="{% url 'dons' %}?annee={{ don.date.year }}" class="btn btn-dark">Retour aux dons</a>

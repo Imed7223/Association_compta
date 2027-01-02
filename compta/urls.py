@@ -40,6 +40,7 @@ urlpatterns = [
     path('dons/<int:pk>/', views.DonDetailView.as_view(), name='detail_don'),
     path('dons/<int:pk>/modifier/', views.DonUpdateView.as_view(), name='modifier_don'),
     path('dons/<int:pk>/supprimer/', views.DonDeleteView.as_view(), name='supprimer_don'),
+    path('dons/<int:pk>/justificatif/', views.telecharger_justificatif_don, name='justificatif_don'),
     path('encaissements/', views.EncaissementsView.as_view(), name='encaissements'),
     path('depenses/', views.DepensesBanqueView.as_view(), name='depenses_banque'),
     path('bilan/', views.BilanBanqueView.as_view(), name='bilan_banque'),

@@ -392,6 +392,206 @@ class DonActionsTests(TestCase):
             self.assertTrue(response.url.startswith(reverse('login')))
 
 
+class DonsBilanTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='dons-bilan')
+        self.other = User.objects.create_user(username='autre-dons-bilan')
+        self.client.force_login(self.user)
+        self.releve = ReleveBancaire.objects.create(
+            user=self.user, numero=1, date_fin=date(2026, 10, 31),
+            compte='Banque A', solde_initial=Decimal('100.00'),
+            solde_final=Decimal('150.00'), fichier='releves/test.pdf',
+        )
+        self.operation = OperationBancaire.objects.create(
+            releve=self.releve, date_operation=date(2026, 10, 10),
+            date_valeur=date(2026, 10, 10), libelle='Virement reçu',
+            montant=Decimal('50.00'), type_op='VIREMENT_RECU',
+        )
+        self.cash = EncaissementEspeces.objects.create(
+            user=self.user, compte='Banque A', date=date(2026, 10, 11),
+            montant=Decimal('20.00'), note='Collecte',
+        )
+
+    def test_existing_receipts_and_new_cash_are_counted_once(self):
+        Don.objects.create(
+            user=self.user, donateur='Banque', date=date(2026, 10, 10),
+            montant=Decimal('50.00'), situation='EXISTANT', operation=self.operation,
+        )
+        Don.objects.create(
+            user=self.user, donateur='Collecte', date=date(2026, 10, 11),
+            montant=Decimal('20.00'), situation='EXISTANT', encaissement=self.cash,
+        )
+        Don.objects.create(
+            user=self.user, donateur='Espèces', date=date(2026, 10, 12),
+            montant=Decimal('30.00'), situation='ESPECES', compte='Banque A',
+        )
+        Don.objects.create(
+            user=self.user, donateur='À qualifier', date=date(2026, 10, 13),
+            montant=Decimal('40.00'),
+        )
+        response = self.client.get(reverse('bilan_banque'), {'annee': 2026, 'compte': 'Banque A'})
+        self.assertEqual(response.context['total_produits'], Decimal('100.00'))
+        self.assertEqual(response.context['produits_tous'], Decimal('100.00'))
+        self.assertEqual(response.context['caisse'], Decimal('50.00'))
+        self.assertEqual(response.context['total_especes_tous'], Decimal('50.00'))
+        self.assertEqual(response.context['bilans_mensuels'][0]['total_produits'], Decimal('100.00'))
+        self.assertEqual(response.context['total_credits'], Decimal('100.00'))
+        self.assertEqual(response.context['total_journal_debits'], Decimal('100.00'))
+        self.assertEqual(response.context['total_journal_credits'], Decimal('100.00'))
+        self.assertContains(response, 'Don — Banque')
+        self.assertContains(response, 'Don — Collecte')
+        self.assertContains(response, 'Don — Espèces')
+        self.assertEqual(response.context['dons_en_attente'], 1)
+        dashboard = self.client.get(reverse('dashboard'), {'annee': 2026})
+        self.assertEqual(dashboard.context['comptes_bancaires'][0]['encaissements'], Decimal('100.00'))
+        encaissements = self.client.get(reverse('encaissements'), {'annee': 2026, 'compte': 'Banque A'})
+        self.assertEqual(encaissements.context['total_general'], Decimal('100.00'))
+
+    def test_pending_bank_donation_counts_only_after_linking(self):
+        don = Don.objects.create(
+            user=self.user, donateur='Bénévole', date=date(2026, 10, 10),
+            montant=Decimal('50.00'), situation='BANQUE_ATTENTE', compte='Banque A',
+        )
+        url = reverse('bilan_banque')
+        response = self.client.get(url, {'annee': 2026})
+        self.assertEqual(response.context['total_produits'], Decimal('70.00'))
+        self.assertEqual(response.context['dons_en_attente'], 1)
+        response = self.client.post(reverse('modifier_don', args=[don.pk]), {
+            'donateur': 'Bénévole', 'date': '2026-10-10', 'montant': '50.00',
+            'note': '', 'situation': 'EXISTANT', 'compte': '',
+            'operation': str(self.operation.pk),
+        })
+        self.assertEqual(response.status_code, 302)
+        response = self.client.get(url, {'annee': 2026})
+        self.assertEqual(response.context['total_produits'], Decimal('70.00'))
+        self.assertEqual(response.context['dons_en_attente'], 0)
+        self.assertContains(response, 'Don — Bénévole')
+
+    def test_link_must_be_owned_unique_and_match_amount_and_year(self):
+        data = {
+            'donateur': 'Test', 'date': '2026-10-10', 'montant': '50.00',
+            'note': '', 'situation': 'EXISTANT', 'compte': '',
+            'operation': str(self.operation.pk),
+        }
+        url = reverse('ajouter_don')
+        data['montant'] = '40.00'
+        self.assertEqual(self.client.post(url, data).status_code, 200)
+        data['montant'] = '50.00'
+        data['date'] = '2025-10-10'
+        self.assertEqual(self.client.post(url, data).status_code, 200)
+        data['date'] = '2026-10-10'
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(self.client.post(url, data).status_code, 200)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url, data).status_code, 200)
+        self.assertEqual(Don.objects.count(), 1)
+
+    def test_duplicate_cash_receipt_requires_confirmation(self):
+        data = {
+            'donateur': 'Test', 'date': '2026-10-11', 'montant': '20.00',
+            'note': '', 'situation': 'ESPECES', 'compte': 'Banque A',
+        }
+        response = self.client.post(reverse('ajouter_don'), data)
+        self.assertFormError(
+            response.context['form'], 'confirmer_recette_distincte',
+            'Vérifiez la recette existante ou confirmez.',
+        )
+        self.assertFalse(Don.objects.exists())
+
+    def test_receipt_edit_cannot_change_linked_amount_or_year(self):
+        Don.objects.create(
+            user=self.user, donateur='Test', date=date(2026, 10, 11),
+            montant=Decimal('20.00'), situation='EXISTANT', encaissement=self.cash,
+        )
+        form = EspecesForm(
+            data={'compte': 'Banque A', 'date': '2027-10-11',
+                  'montant': '25.00', 'note': 'Collecte'},
+            instance=self.cash, user=self.user, comptes=['Banque A'],
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('date', form.errors)
+        self.assertIn('montant', form.errors)
+
+    def test_deleted_receipt_leaves_donation_pending(self):
+        Don.objects.create(
+            user=self.user, donateur='Test', date=date(2026, 10, 11),
+            montant=Decimal('20.00'), situation='EXISTANT', encaissement=self.cash,
+        )
+        self.cash.delete()
+        response = self.client.get(reverse('bilan_banque'), {'annee': 2026})
+        self.assertEqual(response.context['dons_en_attente'], 1)
+        self.assertEqual(response.context['total_produits'], Decimal('50.00'))
+        self.assertContains(self.client.get(reverse('dons'), {'annee': 2026}), 'recette supprimée')
+
+    def test_cash_donation_remains_visible_without_a_statement(self):
+        self.releve.delete()
+        Don.objects.create(
+            user=self.user, donateur='Test', date=date(2026, 10, 12),
+            montant=Decimal('30.00'), situation='ESPECES', compte='Banque A',
+        )
+        response = self.client.get(reverse('bilan_banque'), {'annee': 2026})
+        self.assertContains(response, 'Dons en espèces enregistrés')
+        self.assertContains(response, '30,00')
+
+    def test_cash_donations_are_scoped_to_account_in_detail_and_all_in_total(self):
+        ReleveBancaire.objects.create(
+            user=self.user, numero=1, date_fin=date(2026, 10, 31),
+            compte='Banque B', solde_initial=Decimal('0.00'),
+            solde_final=Decimal('0.00'), fichier='releves/autre.pdf',
+        )
+        for compte, montant in (('Banque A', '30.00'), ('Banque B', '40.00')):
+            Don.objects.create(
+                user=self.user, donateur=compte, date=date(2026, 10, 12),
+                montant=Decimal(montant), situation='ESPECES', compte=compte,
+            )
+        response = self.client.get(reverse('bilan_banque'), {'annee': 2026, 'compte': 'Banque A'})
+        self.assertEqual(response.context['total_produits'], Decimal('100.00'))
+        self.assertEqual(response.context['produits_tous'], Decimal('140.00'))
+        response = self.client.get(reverse('bilan_banque'), {'annee': 2026, 'compte': 'Banque B'})
+        self.assertEqual(response.context['total_produits'], Decimal('40.00'))
+        self.assertEqual(response.context['produits_tous'], Decimal('140.00'))
+
+    def test_new_donation_must_have_a_positive_amount(self):
+        response = self.client.post(reverse('ajouter_don'), {
+            'donateur': 'Test', 'date': '2026-10-12', 'montant': '-30.00',
+            'note': '', 'situation': 'ESPECES', 'compte': 'Banque A',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('montant', response.context['form'].errors)
+        self.assertFalse(Don.objects.exists())
+
+    def test_duplicate_don_warns_when_entering_cash_receipt(self):
+        Don.objects.create(
+            user=self.user, donateur='Test', date=date(2026, 10, 12),
+            montant=Decimal('30.00'), situation='ESPECES', compte='Banque A',
+        )
+        form = EspecesForm(
+            data={'compte': 'Banque A', 'date': '2026-10-12',
+                  'montant': '30.00', 'note': ''},
+            user=self.user, comptes=['Banque A'],
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('confirmer_don_distinct', form.errors)
+
+    def test_upload_and_private_download(self):
+        with tempfile.TemporaryDirectory() as media, self.settings(MEDIA_ROOT=media):
+            response = self.client.post(reverse('ajouter_don'), {
+                'donateur': 'Test', 'date': '2026-10-12', 'montant': '30.00',
+                'note': '', 'situation': 'ESPECES', 'compte': 'Banque A',
+                'justificatif': SimpleUploadedFile('preuve.pdf', b'preuve', content_type='application/pdf'),
+            })
+            self.assertEqual(response.status_code, 302)
+            don = Don.objects.get()
+            url = reverse('justificatif_don', args=[don.pk])
+            self.assertContains(self.client.get(reverse('dons'), {'annee': 2026}), url)
+            fichier = self.client.get(url)
+            self.assertEqual(b''.join(fichier.streaming_content), b'preuve')
+            self.client.force_login(self.other)
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.client.logout()
+            self.assertEqual(self.client.get(url).status_code, 302)
+
+
 class BilanEcrituresTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='bilan-test', password='password')
