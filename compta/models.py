@@ -20,6 +20,7 @@ NATURES = [
     ('MOBILIER', 'Achat de meubles / mobilier'),
     ('MATERIEL', 'Matériel / outillage'),
     ('RESTAURATION', 'Restauration'),
+    ('DON', 'Don'),
     ('AUTRE', 'Autre'),
 ]
 
@@ -60,6 +61,7 @@ class FactureAchat(models.Model):
     paye_par = models.CharField("Payé par (nom de la personne)", max_length=255, blank=True)
     nature = models.CharField("Nature de la facture", max_length=20,
                               choices=NATURES, blank=True, default='')
+    nature_autre = models.CharField("Précisez la nature", max_length=255, blank=True)
     reference = models.CharField(max_length=50, blank=True)
     date_facture = models.DateField()
     montant_ttc = models.DecimalField(max_digits=10, decimal_places=2)
@@ -85,6 +87,12 @@ class FactureAchat(models.Model):
     @property
     def rapprochee(self):
         return bool(self.operation_id or self.achat_espece_id or self.encaissement_id)
+
+    @property
+    def nature_affichee(self):
+        if self.nature == 'AUTRE' and self.nature_autre:
+            return f'Autre — {self.nature_autre}'
+        return self.get_nature_display() or 'Autre'
 
     def __str__(self):
         return f"{self.beneficiaire} - {self.montant_ttc}€"

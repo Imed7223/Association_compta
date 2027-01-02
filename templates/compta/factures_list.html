@@ -30,7 +30,7 @@
                 <td>{{ f.get_type_piece_display }}</td>
                 <td>{{ f.beneficiaire }}</td>
                 <td>{{ f.reference|default:"—" }}</td>
-                <td>{{ f.get_nature_display|default:"—" }}</td>
+                <td>{{ f.nature_affichee|default:"—" }}</td>
                 <td>{{ f.montant_ttc|floatformat:2 }} €</td>
                 <td>{{ f.get_mode_paiement_display|default:"—" }}</td>
                 <td>

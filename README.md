@@ -50,6 +50,24 @@ Ne versionnez jamais `db.sqlite3`, `media`, les cles Django locales ou les
 variables d'environnement contenant des identifiants. Ces exclusions sont
 definies dans `.gitignore`.
 
+## Application Windows
+
+Le lanceur conserve les donnees dans `%LOCALAPPDATA%\ComptaSimple`. Pour
+l'executable PyInstaller, placez le fichier `.env` dans ce dossier afin qu'il
+puisse charger `POSTGRES_PASSWORD` ou `DATABASE_URL` sans integrer de secret
+dans l'executable. Le fichier `.env` du depot peut etre copie ainsi depuis la
+racine du projet :
+
+```powershell
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\ComptaSimple"
+Copy-Item .env "$env:LOCALAPPDATA\ComptaSimple\.env"
+docker compose up -d db
+```
+
+Le lanceur enregistre aussi les erreurs de demarrage dans
+`%LOCALAPPDATA%\ComptaSimple\startup-error.log` et garde la fenetre ouverte
+pour afficher le detail.
+
 ## Publication Docker et deploiement Railway
 
 Le workflow `.github/workflows/publish-docker.yml` s'execute apres chaque push

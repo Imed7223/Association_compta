@@ -11,7 +11,7 @@
         <tr><th>Payé à</th><td>{{ facture.beneficiaire }}</td></tr>
         <tr><th>Payé par</th><td>{{ facture.paye_par|default:"—" }}</td></tr>
         <tr><th>Mode de paiement</th><td>{{ facture.get_mode_paiement_display|default:"—" }}</td></tr>
-        <tr><th>Nature</th><td>{{ facture.get_nature_display }}</td></tr>
+        <tr><th>Nature</th><td>{{ facture.nature_affichee }}</td></tr>
         <tr><th>Montant TTC</th><td>{{ facture.montant_ttc|floatformat:2 }} €</td></tr>
         <tr>
             <th>Statut</th>

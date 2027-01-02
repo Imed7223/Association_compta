@@ -1,5 +1,6 @@
 from decimal import Decimal
 from datetime import date
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -17,6 +18,19 @@ from .extraction import _norm, _ocr, extraire_texte, trouver_montant
 from .models import (AideFinanciere, AchatEspece, CotisationAdherent, Depense, Don,
                      EncaissementEspeces, FactureAchat, OperationBancaire, ReleveBancaire)
 from .releve import _configurer_tesseract, _ocr_mots, analyser_releve
+
+
+class LocalEnvFallbackTests(SimpleTestCase):
+    def test_environment_file_in_app_data_directory_is_loaded(self):
+        from core import settings
+
+        key = 'COMPTA_TEST_APP_DATA_ENV'
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ):
+            os.environ.pop(key, None)
+            (Path(directory) / '.env').write_text(f'{key}=loaded\n', encoding='utf-8')
+            with patch.object(settings, 'APP_DATA_DIR', Path(directory)):
+                settings._load_local_env()
+            self.assertEqual(os.environ[key], 'loaded')
 
 
 class FrenchDateFormatTests(SimpleTestCase):
@@ -259,8 +273,9 @@ class DuplicateReviewTests(TestCase):
         form = FactureAchatForm(
             data={
                 'type_piece': 'FACTURE', 'beneficiaire': 'Fournisseur', 'paye_par': '',
-                'nature': 'AUTRE', 'reference': 'REF-1', 'date_facture': '2026-01-15',
-                'montant_ttc': '20.00', 'payee': 'on', 'mode_paiement': 'CHEQUE',
+                'nature': 'AUTRE', 'nature_autre': 'Fournitures', 'reference': 'REF-1',
+                'date_facture': '2026-01-15', 'montant_ttc': '20.00', 'payee': 'on',
+                'mode_paiement': 'CHEQUE',
             },
             files={'fichier': SimpleUploadedFile('facture.pdf', b'pdf')},
             user=self.user,
@@ -944,6 +959,44 @@ class BilanEcrituresTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn('confirmer_doublon', form.errors)
+
+    def test_invoice_other_nature_requires_and_saves_details(self):
+        data = {
+            'type_piece': 'FACTURE', 'beneficiaire': 'Fournisseur précis', 'paye_par': '',
+            'nature': 'AUTRE', 'nature_autre': '', 'reference': 'REF-AUTRE',
+            'date_facture': '2026-01-15', 'montant_ttc': '20.00', 'payee': 'on',
+        }
+        form = FactureAchatForm(
+            data=data, files={'fichier': SimpleUploadedFile('facture.pdf', b'pdf')},
+            user=self.user,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('nature_autre', form.errors)
+
+        data['nature_autre'] = ' Tapis '
+        form = FactureAchatForm(
+            data=data, files={'fichier': SimpleUploadedFile('facture.pdf', b'pdf')},
+            user=self.user,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        facture = form.save(commit=False)
+        facture.user = self.user
+        facture.fichier = 'factures/test.pdf'
+        facture.save()
+        self.assertEqual(facture.nature_affichee, 'Autre — Tapis')
+
+    def test_invoice_donation_nature_is_accepted(self):
+        form = FactureAchatForm(
+            data={
+                'type_piece': 'FACTURE', 'beneficiaire': 'Association CPI', 'paye_par': '',
+                'nature': 'DON', 'nature_autre': '', 'reference': 'DON-1',
+                'date_facture': '2026-01-15', 'montant_ttc': '20.00', 'payee': 'on',
+            },
+            files={'fichier': SimpleUploadedFile('don.pdf', b'pdf')},
+            user=self.user,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['nature'], 'DON')
 
 
 class ReleveImportBatchTests(TestCase):

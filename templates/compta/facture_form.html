@@ -13,4 +13,18 @@
         <a href="{% url 'dashboard' %}" class="btn btn-dark">Annuler</a>
     </form>
 </div>
+<script>
+    (() => {
+        const nature = document.getElementById('id_nature');
+        const precision = document.getElementById('id_nature_autre');
+        const lignePrecision = precision?.closest('p');
+        if (!nature || !lignePrecision) return;
+
+        const actualiserPrecision = () => {
+            lignePrecision.hidden = nature.value !== 'AUTRE';
+        };
+        nature.addEventListener('change', actualiserPrecision);
+        actualiserPrecision();
+    })();
+</script>
 {% endblock %}

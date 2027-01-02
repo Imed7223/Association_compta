@@ -18,21 +18,25 @@ APP_DATA_DIR = Path(os.environ.get('COMPTA_DATA_DIR', BASE_DIR))
 
 
 def _load_local_env():
-    env_file = BASE_DIR / '.env'
-    if not env_file.is_file():
-        return
+    env_files = [BASE_DIR / '.env']
+    if APP_DATA_DIR != BASE_DIR:
+        env_files.append(APP_DATA_DIR / '.env')
 
-    for line in env_file.read_text(encoding='utf-8').splitlines():
-        line = line.strip()
-        if not line or line.startswith('#') or '=' not in line:
+    for env_file in env_files:
+        if not env_file.is_file():
             continue
-        key, value = line.split('=', 1)
-        key = key.strip()
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-            value = value[1:-1]
-        if key.isidentifier():
-            os.environ.setdefault(key, value)
+
+        for line in env_file.read_text(encoding='utf-8').splitlines():
+            line = line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, value = line.split('=', 1)
+            key = key.strip()
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+                value = value[1:-1]
+            if key.isidentifier():
+                os.environ.setdefault(key, value)
 
 
 _load_local_env()
