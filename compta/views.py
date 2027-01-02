@@ -153,7 +153,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 depenses_par_intitule[achat.intitule] += achat.montant
             depenses_banque += total_factures_especes
             for facture in factures_especes:
-                poste = facture.get_nature_display() or 'Autre'
+                poste = facture.nature_affichee
                 depenses_par_intitule[poste] += facture.montant_ttc
             especes = (
                 especes_recues + cotisations_especes - total_aides
@@ -239,7 +239,7 @@ class FactureAchatCreateView(UserOwnedCreateView):
             f = self.object
             messages.success(
                 self.request,
-                f"Facture lue automatiquement : {f.beneficiaire} · {f.get_nature_display()} · "
+                f"Facture lue automatiquement : {f.beneficiaire} · {f.nature_affichee} · "
                 f"{f.montant_ttc} € · {f.date_facture:%d/%m/%Y}. "
                 f"Vérifiez et cliquez sur « Modifier » si besoin.",
             )
@@ -681,7 +681,7 @@ class DepensesBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
             })
         for facture in _factures_especes_pour_compte(
                 self.request.user, self.compte, self.annee):
-            nature = facture.get_nature_display() or 'Autre'
+            nature = facture.nature_affichee
             intitule = f'{facture.beneficiaire} — {nature}'
             if facture.reference:
                 intitule += f' ({facture.reference})'
@@ -1005,7 +1005,7 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
             t=Sum('montant_ttc'),
         )['t'] or zero
         for facture in factures_especes:
-            nature = facture.get_nature_display() or 'Autre'
+            nature = facture.nature_affichee
             libelle = f'{facture.beneficiaire} — {nature}'
             if facture.reference:
                 libelle += f' ({facture.reference})'
@@ -1147,7 +1147,7 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
             for facture in _factures_especes_pour_compte(
                     self.request.user, self.compte, releve.date_fin.year).filter(
                         date_facture__month=releve.date_fin.month):
-                charges_par_intitule[facture.get_nature_display() or 'Autre'] += (
+                charges_par_intitule[facture.nature_affichee] += (
                     facture.montant_ttc
                 )
             especes_mois = EncaissementEspeces.objects.filter(
@@ -1241,7 +1241,7 @@ class BilanBanqueView(LoginRequiredMixin, AnneeMixin, TemplateView):
         )['t'] or zero
         for facture in factures_especes_tous:
             charges_par_intitule_tous[
-                facture.get_nature_display() or 'Autre'
+                facture.nature_affichee
             ] += facture.montant_ttc
         charges_tous = -(
             operations_tous.filter(montant__lt=0).aggregate(t=Sum('montant'))['t'] or zero

@@ -76,7 +76,7 @@
             <tr>
                 <td>{{ facture.date_facture|date:"d/m/Y" }}</td>
                 <td>{{ facture.beneficiaire }}</td>
-                <td>{{ facture.get_nature_display|default:"—" }}</td>
+                <td>{{ facture.nature_affichee|default:"—" }}</td>
                 <td class="red">{{ facture.montant_ttc|floatformat:2 }} €</td>
                 <td><a href="{% url 'telecharger_facture' facture.pk %}">Ouvrir la facture</a></td>
                 <td><a href="{% url 'modifier_facture' facture.pk %}" class="btn btn-green btn-small">Modifier</a></td>

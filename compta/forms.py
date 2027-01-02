@@ -107,8 +107,10 @@ class FactureAchatForm(PossibleDuplicateMixin, forms.ModelForm):
 
     class Meta:
         model = FactureAchat
-        fields = ['type_piece', 'fichier', 'beneficiaire', 'paye_par', 'nature', 'reference',
-                  'date_facture', 'montant_ttc', 'payee', 'mode_paiement']
+        fields = [
+            'type_piece', 'fichier', 'beneficiaire', 'paye_par', 'nature', 'nature_autre',
+            'reference', 'date_facture', 'montant_ttc', 'payee', 'mode_paiement',
+        ]
         widgets = {'date_facture': DateInput(format='%Y-%m-%d')}
 
     def __init__(self, *args, **kwargs):
@@ -145,6 +147,15 @@ class FactureAchatForm(PossibleDuplicateMixin, forms.ModelForm):
         for champ, message in self.CHAMPS_OBLIGATOIRES.items():
             if not cleaned.get(champ) and champ not in self.errors:
                 self.add_error(champ, message)
+
+        nature_autre = (cleaned.get('nature_autre') or '').strip()
+        if cleaned.get('nature') == 'AUTRE':
+            nature_selectionnee = self.data.get(self.add_prefix('nature'))
+            if nature_selectionnee == 'AUTRE' and not nature_autre:
+                self.add_error('nature_autre', "Précisez la nature de la facture.")
+            cleaned['nature_autre'] = nature_autre
+        else:
+            cleaned['nature_autre'] = ''
 
         if erreur_lecture and self.errors:
             self.add_error(None, f"Lecture automatique impossible : {erreur_lecture}.")

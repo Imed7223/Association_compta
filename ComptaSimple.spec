@@ -8,10 +8,7 @@ hiddenimports = ['fitz', 'pytesseract']
 hiddenimports += collect_submodules('PIL')
 hiddenimports += collect_submodules('compta')
 hiddenimports += collect_submodules('core')
-hiddenimports += collect_submodules('django.db.backends.postgresql')
 tmp_ret = collect_all('django')
-datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
-tmp_ret = collect_all('psycopg')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 tmp_ret = collect_all('reportlab')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
