@@ -17,11 +17,11 @@
     (() => {
         const nature = document.getElementById('id_nature');
         const precision = document.getElementById('id_nature_autre');
-        const lignePrecision = precision?.closest('div');
+        const lignePrecision = precision?.parentElement;
         if (!nature || !lignePrecision) return;
 
         const actualiserPrecision = () => {
-            lignePrecision.hidden = nature.value !== 'AUTRE';
+            lignePrecision.style.display = nature.value === 'AUTRE' ? '' : 'none';
         };
         nature.addEventListener('change', actualiserPrecision);
         actualiserPrecision();

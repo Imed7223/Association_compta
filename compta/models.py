@@ -51,6 +51,7 @@ class FactureAchat(models.Model):
         ('', '— non précisé —'),
         ('ESPECES', 'Espèces'),
         ('CHEQUE', 'Chèque'),
+        ('CARTE', 'Carte bancaire'),
         ('VIREMENT', 'Virement'),
     ]
 

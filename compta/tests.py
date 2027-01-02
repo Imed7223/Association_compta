@@ -275,17 +275,17 @@ class DuplicateReviewTests(TestCase):
                 'type_piece': 'FACTURE', 'beneficiaire': 'Fournisseur', 'paye_par': '',
                 'nature': 'AUTRE', 'nature_autre': 'Fournitures', 'reference': 'REF-1',
                 'date_facture': '2026-01-15', 'montant_ttc': '20.00', 'payee': 'on',
-                'mode_paiement': 'CHEQUE',
+                'mode_paiement': 'CARTE',
             },
             files={'fichier': SimpleUploadedFile('facture.pdf', b'pdf')},
             user=self.user,
         )
 
         self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data['mode_paiement'], 'CHEQUE')
+        self.assertEqual(form.cleaned_data['mode_paiement'], 'CARTE')
 
         facture = FactureAchat(mode_paiement=form.cleaned_data['mode_paiement'])
-        self.assertEqual(facture.get_mode_paiement_display(), 'Chèque')
+        self.assertEqual(facture.get_mode_paiement_display(), 'Carte bancaire')
 
     def test_duplicate_donation_requires_confirmation_but_can_be_overridden(self):
         Don.objects.create(
